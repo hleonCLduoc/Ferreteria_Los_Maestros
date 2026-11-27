@@ -17,11 +17,15 @@ import { RutaProtegida } from '../components/RutaProtegida';
 import { ProductCard } from '../components/ProductCard';
 import { Login } from '../pages/Login';
 import { rutValido } from '../services/validaciones';
+import { consultarApi } from '../services/api';
+import { crearApiPrueba } from './apiMock';
+vi.mock('../services/api', () => ({ consultarApi: vi.fn() }));
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal('crypto', webcrypto);
+  crearApiPrueba(consultarApi);
 });
 afterEach(() => {
   cleanup();
@@ -128,8 +132,7 @@ describe('Acceso a las pantallas', () => {
     expect(screen.queryByText('Panel privado')).toBeNull();
   });
 
-  it('registra e inicia sesión en memoria sin hacer solicitudes HTTP', async () => {
-    const fetch = vi.spyOn(globalThis, 'fetch');
+  it('registra e inicia sesión mediante la API', async () => {
     function PrepararRegistro() {
       const { registrarUsuario } = useAut();
       return (
@@ -162,7 +165,9 @@ describe('Acceso a las pantallas', () => {
       screen.getByRole('button', { name: 'Registrar cliente de prueba' }),
     );
     await waitFor(() =>
-      expect(localStorage.getItem('clientes_los_maestros_v1')).not.toBeNull(),
+      expect(
+        consultarApi.mock.calls.some(([ruta]) => ruta.endsWith('/registrar')),
+      ).toBe(true),
     );
     fireEvent.change(screen.getByLabelText('Correo electrónico:'), {
       target: { value: 'cliente@example.com' },
@@ -174,7 +179,7 @@ describe('Acceso a las pantallas', () => {
     await waitFor(() =>
       expect(screen.getByText('Sesión iniciada')).toBeTruthy(),
     );
-    expect(fetch).not.toHaveBeenCalled();
+    expect(localStorage.getItem('clientes_los_maestros_v1')).toBeNull();
     expect(sessionStorage.getItem('sesion_ferreteria')).toBeNull();
   });
 });

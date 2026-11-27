@@ -1,231 +1,244 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ContextoAut } from './auth';
-import {
-  clienteDemo,
-  claveDemo,
-  adminDemo,
-  claveAdmin,
-  CREDITO_INICIAL,
-} from '../data/clienteDemo';
 import { leerJSON, guardarJSON } from '../services/almacenamiento';
+import { consultarApi } from '../services/api';
 import { rutValido } from '../services/validaciones';
 import { CLAVE_COMPRAS, validarDatos, saldoCuenta } from '../services/compras';
-const CLAVE_USUARIOS = 'clientes_los_maestros_v1';
-const CLAVE_SESION = 'cliente_actual_los_maestros';
-const CLAVE_AJUSTES = 'ajustes_cuentas_los_maestros_v1';
-const normalizarRut = (rut) => rut.replace(/[.\s-]/g, '').toUpperCase();
-function leerUsuarios() {
-  const lista = leerJSON(CLAVE_USUARIOS, []);
-  return Array.isArray(lista)
-    ? lista.filter(
-        (u) =>
-          u &&
-          typeof u.id === 'string' &&
-          typeof u.email === 'string' &&
-          typeof u.razonSocial === 'string' &&
-          typeof u.rut === 'string' &&
-          typeof u.hash === 'string' &&
-          typeof u.sal === 'string',
-      )
-    : [];
+
+const CLAVE_SESION = 'sesion_api_los_maestros_v1';
+
+function vencimiento(token) {
+  try {
+    const parte = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(parte), (c) => c.charCodeAt(0));
+    const exp = JSON.parse(new TextDecoder().decode(bytes)).exp;
+    return Number.isFinite(exp) ? exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
 }
-function leerAjustes() {
-  const datos = leerJSON(CLAVE_AJUSTES, {});
-  return datos && typeof datos === 'object' && !Array.isArray(datos)
-    ? datos
-    : {};
-}
-function perfil(u, ajustes = leerAjustes()) {
-  const ajuste = ajustes[u.id];
-  return {
-    id: u.id,
-    razonSocial: u.razonSocial,
-    rut: u.rut,
-    email: u.email,
-    rol: u.id === adminDemo.id ? 'ADMIN' : 'CLIENTE',
-    lineaCredito:
-      Number.isSafeInteger(ajuste?.lineaCredito) && ajuste.lineaCredito >= 0
-        ? ajuste.lineaCredito
-        : CREDITO_INICIAL,
-    activo: ajuste?.activo !== false,
-  };
-}
+
 function sesionInicial() {
-  const id =
+  const sesion =
     leerJSON(CLAVE_SESION, null, sessionStorage) ||
     leerJSON(CLAVE_SESION, null);
-  const u = [adminDemo, clienteDemo, ...leerUsuarios()].find(
-    (u) => u.id === id,
-  );
-  if (!u) return null;
-  const p = perfil(u);
-  return p.activo ? p : null;
+  if (!sesion?.token || vencimiento(sesion.token) <= Date.now()) return null;
+  return sesion;
 }
-async function huella(password, sal) {
-  const bytes = new TextEncoder().encode(`${sal}:${password}`);
-  const resultado = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(resultado), (n) =>
-    n.toString(16).padStart(2, '0'),
-  ).join('');
+
+function perfil(datos, token = null) {
+  return {
+    ...datos,
+    id: String(datos.id),
+    razonSocial: `${datos.nombre || ''} ${datos.apellido || ''}`.trim(),
+    rut: datos.rut || '',
+    token,
+  };
 }
-function validarClave(password) {
-  if (
-    typeof password !== 'string' ||
-    password.length < 8 ||
-    password.length > 72
-  )
-    throw new Error('La contraseña debe tener entre 8 y 72 caracteres.');
+
+function datosCliente(datos) {
+  if (datos.rut && !rutValido(datos.rut))
+    throw new Error('Revisa el RUT y su dígito verificador.');
+  return {
+    nombre: datos.nombre.trim(),
+    apellido: datos.apellido.trim(),
+    email: datos.email.trim().toLowerCase(),
+    rut: datos.rut?.trim() || null,
+    ...(datos.password ? { password: datos.password } : {}),
+    lineaCredito: Number(datos.lineaCredito),
+    activo: datos.activo,
+  };
 }
+
 export const ProveedorAut = ({ children }) => {
   const [usuario, setUsuario] = useState(sesionInicial);
-  const [ajustes, setAjustes] = useState(leerAjustes);
-  const [clientesRegistrados, setClientesRegistrados] = useState(leerUsuarios);
-  const usuarios = useRef(clientesRegistrados);
-  const usuarioActual = useRef(usuario);
-  const actualizarSesion = (u) => {
-    usuarioActual.current = u;
-    setUsuario(u);
-  };
-  useEffect(() => {
-    const sincronizar = (e) => {
-      if (e.key === CLAVE_USUARIOS || e.key === null) {
-        const lista = leerUsuarios();
-        usuarios.current = lista;
-        setClientesRegistrados(lista);
+  const actual = useRef(usuario);
+  const [clientes, setClientes] = useState([]);
+  const [cargandoClientes, setCargandoClientes] = useState(false);
+  const [errorClientes, setErrorClientes] = useState('');
+
+  const cerrarSesion = useCallback(() => {
+    localStorage.removeItem(CLAVE_SESION);
+    sessionStorage.removeItem(CLAVE_SESION);
+    actual.current = null;
+    setUsuario(null);
+    setClientes([]);
+    setErrorClientes('');
+    setCargandoClientes(false);
+  }, []);
+
+  const guardarSesion = useCallback((sesion, recordar) => {
+    const persistir = recordar ?? !!localStorage.getItem(CLAVE_SESION);
+    localStorage.removeItem(CLAVE_SESION);
+    sessionStorage.removeItem(CLAVE_SESION);
+    guardarJSON(
+      CLAVE_SESION,
+      sesion,
+      persistir ? localStorage : sessionStorage,
+    );
+    actual.current = sesion;
+    setUsuario(sesion);
+  }, []);
+
+  const llamar = useCallback(
+    async (ruta, opciones = {}) => {
+      const token = actual.current?.token;
+      if (!token) throw new Error('Debes iniciar sesión.');
+      try {
+        return await consultarApi(ruta, { ...opciones, token });
+      } catch (error) {
+        if (error.status === 401 && actual.current?.token === token)
+          cerrarSesion();
+        throw error;
       }
-      if (e.key === CLAVE_AJUSTES || e.key === null) {
-        const nuevos = leerAjustes();
-        setAjustes(nuevos);
-        if (usuarioActual.current) {
-          const p = perfil(usuarioActual.current, nuevos);
-          usuarioActual.current = p.activo ? p : null;
-          setUsuario(usuarioActual.current);
-          if (!p.activo) {
-            localStorage.removeItem(CLAVE_SESION);
-            sessionStorage.removeItem(CLAVE_SESION);
-          }
+    },
+    [cerrarSesion],
+  );
+
+  const cargarClientes = useCallback(async () => {
+    if (actual.current?.rol !== 'ADMIN')
+      throw new Error('Acceso reservado al administrador.');
+    const tokenSolicitud = actual.current.token;
+    setCargandoClientes(true);
+    setErrorClientes('');
+    try {
+      const lista = await llamar('/api/v1/usuarios');
+      if (actual.current?.token !== tokenSolicitud) return [];
+      const siguientes = lista
+        .filter((c) => c.rol === 'USER')
+        .map((c) => perfil(c));
+      setClientes(siguientes);
+      return siguientes;
+    } catch (error) {
+      if (actual.current?.token === tokenSolicitud)
+        setErrorClientes(error.message);
+      throw error;
+    } finally {
+      if (actual.current?.token === tokenSolicitud) setCargandoClientes(false);
+    }
+  }, [llamar]);
+
+  useEffect(() => {
+    if (!usuario?.token) return;
+    let vigente = true;
+    const refrescar = async () => {
+      try {
+        const datos = await llamar('/api/v1/usuarios/mi-cuenta');
+        if (vigente) {
+          guardarSesion(perfil(datos, usuario.token));
+          if (datos.rol === 'ADMIN') await cargarClientes();
         }
+      } catch (error) {
+        if (vigente && error.status !== 401) setErrorClientes(error.message);
+      }
+    };
+    refrescar();
+    const restante = vencimiento(usuario.token) - Date.now();
+    const reloj = setTimeout(
+      cerrarSesion,
+      Math.max(0, Math.min(restante, 2147483647)),
+    );
+    window.addEventListener('focus', refrescar);
+    return () => {
+      vigente = false;
+      clearTimeout(reloj);
+      window.removeEventListener('focus', refrescar);
+    };
+  }, [usuario?.token, llamar, guardarSesion, cerrarSesion, cargarClientes]);
+
+  useEffect(() => {
+    const sincronizar = (evento) => {
+      if (
+        evento.key === CLAVE_SESION &&
+        !sessionStorage.getItem(CLAVE_SESION)
+      ) {
+        const sesion = sesionInicial();
+        actual.current = sesion;
+        setUsuario(sesion);
       }
     };
     window.addEventListener('storage', sincronizar);
     return () => window.removeEventListener('storage', sincronizar);
   }, []);
-  const registrarUsuario = async (nuevo) => {
-    const email = nuevo.email.trim().toLowerCase();
-    if (!nuevo.razonSocial.trim() || !rutValido(nuevo.rut))
-      throw new Error('Revisa tu nombre y RUT.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      throw new Error('Ingresa un correo válido.');
-    validarClave(nuevo.password);
-    const sal = crypto.randomUUID();
-    const hash = await huella(nuevo.password, sal);
-    usuarios.current = leerUsuarios();
-    const lista = [...usuarios.current, clienteDemo, adminDemo];
-    if (
-      lista.some(
-        (u) =>
-          u.email === email ||
-          normalizarRut(u.rut) === normalizarRut(nuevo.rut),
-      )
-    )
-      throw new Error('Ya existe una cuenta con ese correo o RUT.');
-    const u = {
-      id: crypto.randomUUID(),
-      razonSocial: nuevo.razonSocial.trim(),
-      rut: nuevo.rut.trim(),
-      email,
-      sal,
-      hash,
-      lineaCredito: CREDITO_INICIAL,
-    };
-    const siguientes = [...usuarios.current, u];
-    guardarJSON(CLAVE_USUARIOS, siguientes);
-    usuarios.current = siguientes;
-    setClientesRegistrados(siguientes);
-    return perfil(u);
-  };
+
   const iniciarSesion = async (email, password, recordar = true) => {
-    const correo = email.trim().toLowerCase();
-    let encontrado;
-    const guardados = leerUsuarios();
-    usuarios.current = guardados;
-    setClientesRegistrados(guardados);
-    if (correo === clienteDemo.email && password === claveDemo)
-      encontrado = clienteDemo;
-    else if (correo === adminDemo.email && password === claveAdmin)
-      encontrado = adminDemo;
-    else {
-      usuarios.current = leerUsuarios();
-      const u = usuarios.current.find((u) => u.email === correo);
-      if (u && (await huella(password, u.sal)) === u.hash) encontrado = u;
-    }
-    if (!encontrado) throw new Error('El correo o la contraseña no coinciden.');
-    const p = perfil(encontrado);
-    if (!p.activo)
-      throw new Error('Tu cuenta está desactivada. Contacta al administrador.');
-    if (recordar) guardarJSON(CLAVE_SESION, p.id);
-    else localStorage.removeItem(CLAVE_SESION);
-    guardarJSON(CLAVE_SESION, p.id, sessionStorage);
-    actualizarSesion(p);
-    return p;
+    const respuesta = await consultarApi('/api/v1/auth/iniciar-sesion', {
+      metodo: 'POST',
+      datos: { email: email.trim().toLowerCase(), password },
+    });
+    if (!respuesta.datos?.token)
+      throw new Error('No se recibió el token de la sesión.');
+    const sesion = perfil(respuesta.datos, respuesta.datos.token);
+    guardarSesion(sesion, recordar);
+    return sesion;
   };
-  const cerrarSesion = () => {
-    localStorage.removeItem(CLAVE_SESION);
-    sessionStorage.removeItem(CLAVE_SESION);
-    actualizarSesion(null);
+
+  const registrarUsuario = async (nuevo) => {
+    if (!rutValido(nuevo.rut || ''))
+      throw new Error('Revisa el RUT y su dígito verificador.');
+    const partes = nuevo.razonSocial.trim().split(/\s+/);
+    if (partes.length < 2) throw new Error('Ingresa tu nombre y apellido.');
+    const respuesta = await consultarApi('/api/v1/auth/registrar', {
+      metodo: 'POST',
+      datos: {
+        nombre: partes.shift(),
+        apellido: partes.join(' '),
+        rut: nuevo.rut,
+        email: nuevo.email.trim().toLowerCase(),
+        password: nuevo.password,
+      },
+    });
+    return perfil(respuesta.datos);
   };
-  const actualizarCuenta = (id, cambios) => {
-    if (usuarioActual.current?.rol !== 'ADMIN')
-      throw new Error('Solo el administrador puede gestionar las cuentas.');
-    const cliente = [clienteDemo, ...leerUsuarios()].find((u) => u.id === id);
+
+  const crearCliente = async (datos) => {
+    const creado = await llamar('/api/v1/usuarios', {
+      metodo: 'POST',
+      datos: datosCliente(datos),
+    });
+    setClientes((lista) => [...lista, perfil(creado)]);
+    return perfil(creado);
+  };
+
+  const actualizarCuenta = async (id, cambios) => {
+    const cliente = clientes.find((c) => c.id === String(id));
     if (!cliente) throw new Error('Cliente no encontrado.');
-    const limite = Number(cambios.lineaCredito);
-    const saldo = saldoCuenta(validarDatos(leerJSON(CLAVE_COMPRAS, null)), id);
-    if (!Number.isSafeInteger(limite) || limite < 0 || limite > 100000000)
-      throw new Error(
-        'Ingresa un cupo entre $0 y $100.000.000, sin decimales.',
-      );
-    if (limite < saldo)
+    const datos = datosCliente({ ...cliente, ...cambios });
+    const saldoLocal = saldoCuenta(
+      validarDatos(leerJSON(CLAVE_COMPRAS, null)),
+      String(id),
+    );
+    if (
+      datos.lineaCredito < Math.max(saldoLocal, cliente.saldoUtilizado || 0)
+    ) {
       throw new Error(
         'El cupo no puede ser menor al saldo utilizado por el cliente.',
       );
-    if (typeof cambios.activo !== 'boolean')
-      throw new Error('Revisa el estado de la cuenta.');
-    const siguientes = {
-      ...leerAjustes(),
-      [id]: { lineaCredito: limite, activo: cambios.activo },
-    };
-    guardarJSON(CLAVE_AJUSTES, siguientes);
-    setAjustes(siguientes);
-  };
-  const restablecerClave = async ({ email, rut, password }) => {
-    validarClave(password);
-    const lista = leerUsuarios();
-    const correo = email.trim().toLowerCase();
-    if ([clienteDemo.email, adminDemo.email].includes(correo))
-      throw new Error(
-        'Las cuentas de ejemplo conservan la contraseña indicada para las pruebas.',
-      );
-    const u = lista.find(
-      (u) => u.email === correo && normalizarRut(u.rut) === normalizarRut(rut),
+    }
+    const actualizado = perfil(
+      await llamar(`/api/v1/usuarios/${id}`, { metodo: 'PUT', datos }),
     );
-    if (!u)
-      throw new Error(
-        'El correo y RUT no coinciden con una cuenta.',
-      );
-    const sal = crypto.randomUUID();
-    const hash = await huella(password, sal);
-    const siguientes = lista.map((cliente) =>
-      cliente.id === u.id ? { ...cliente, sal, hash } : cliente,
+    setClientes((lista) =>
+      lista.map((c) => (c.id === actualizado.id ? actualizado : c)),
     );
-    guardarJSON(CLAVE_USUARIOS, siguientes);
-    usuarios.current = siguientes;
-    setClientesRegistrados(siguientes);
+    return actualizado;
   };
-  const clientes =
-    usuario?.rol === 'ADMIN'
-      ? [clienteDemo, ...clientesRegistrados].map((u) => perfil(u, ajustes))
-      : [];
+
+  const eliminarCliente = async (id) => {
+    const datos = validarDatos(leerJSON(CLAVE_COMPRAS, null));
+    if (
+      [...datos.pedidos, ...datos.reservas, ...datos.abonos].some(
+        (m) => m.clienteId === String(id),
+      )
+    ) {
+      throw new Error(
+        'El cliente tiene movimientos. Desactiva su cuenta para conservar el historial.',
+      );
+    }
+    await llamar(`/api/v1/usuarios/${id}`, { metodo: 'DELETE' });
+    setClientes((lista) => lista.filter((c) => c.id !== String(id)));
+  };
+
   return (
     <ContextoAut.Provider
       value={{
@@ -234,8 +247,12 @@ export const ProveedorAut = ({ children }) => {
         registrarUsuario,
         cerrarSesion,
         clientes,
+        cargandoClientes,
+        errorClientes,
+        cargarClientes,
+        crearCliente,
         actualizarCuenta,
-        restablecerClave,
+        eliminarCliente,
       }}
     >
       {children}

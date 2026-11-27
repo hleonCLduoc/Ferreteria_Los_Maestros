@@ -7,62 +7,86 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { webcrypto } from 'node:crypto';
 import App from '../App';
-import { clienteDemo } from '../data/clienteDemo';
-import { CLAVE_COMPRAS, crearPedido, vacio } from '../services/compras';
+import { consultarApi } from '../services/api';
+import { crearApiPrueba, guardarSesionPrueba, tokenPrueba } from './apiMock';
 
+vi.mock('../services/api', () => ({ consultarApi: vi.fn() }));
+let estado;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  vi.stubGlobal('crypto', webcrypto);
+  vi.clearAllMocks();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  estado = crearApiPrueba(consultarApi);
   window.history.replaceState({}, '', '/cuentas');
 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
-function sesion(id) {
-  sessionStorage.setItem('cliente_actual_los_maestros', JSON.stringify(id));
-}
-async function registrar() {
-  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta', exact: true }));
+it('conserva el menú público y alterna ingreso y registro', () => {
+  render(<App />);
+  expect(
+    within(screen.getByRole('navigation', { name: 'Navegación principal' }))
+      .getAllByRole('link')
+      .map((a) => a.textContent),
+  ).toEqual(['Inicio', 'Catálogo', 'Blog', 'Nosotros', 'Mi cuenta']);
+  expect(
+    screen.queryByRole('heading', { name: 'Registrar cuenta' }),
+  ).toBeNull();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Crear cuenta', exact: true }),
+  );
+  expect(
+    screen.getByRole('heading', { name: 'Registrar cuenta' }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).toBeNull();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Iniciar sesión', exact: true }),
+  );
+  expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy();
+});
+
+it('registra por API sin enviar cupo ni rol y mantiene la sesión al recargar', async () => {
+  let vista = render(<App />);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Crear cuenta', exact: true }),
+  );
   const panel = within(
     screen.getByRole('region', { name: 'Registrar una cuenta' }),
   );
-  fireEvent.change(panel.getByLabelText('Razón social / Nombre completo'), {
-    target: { value: 'Cliente Nuevo' },
-  });
-  fireEvent.change(panel.getByLabelText('RUT', { exact: true }), {
-    target: { value: '12345678-5' },
-  });
-  fireEvent.change(
-    panel.getByLabelText('Correo electrónico', { exact: true }),
-    { target: { value: 'nuevo@example.cl' } },
-  );
-  fireEvent.change(panel.getByLabelText('Contraseña', { exact: true }), {
-    target: { value: 'Prueba1234' },
-  });
-  fireEvent.change(panel.getByLabelText('Confirmar contraseña'), {
-    target: { value: 'Prueba1234' },
-  });
+  for (const [label, value] of [
+    ['Razón social / Nombre completo', 'Ana Soto'],
+    ['RUT', '12345678-5'],
+    ['Correo electrónico', 'ana@example.com'],
+    ['Contraseña', 'Prueba1234'],
+    ['Confirmar contraseña', 'Prueba1234'],
+  ]) {
+    fireEvent.change(panel.getByLabelText(label, { exact: true }), {
+      target: { value },
+    });
+  }
   fireEvent.click(panel.getByRole('button', { name: 'Crear mi cuenta' }));
   await waitFor(() =>
     expect(screen.getByRole('status').textContent).toMatch(
       /cuenta ya está creada/,
     ),
   );
-}
-async function ingresar(clave = 'Prueba1234') {
-  fireEvent.change(
-    screen.getByLabelText('Correo electrónico:', { exact: true }),
-    { target: { value: 'nuevo@example.cl' } },
-  );
+  const registro = consultarApi.mock.calls.find(([ruta]) =>
+    ruta.endsWith('/registrar'),
+  )[1].datos;
+  expect(registro).toEqual({
+    nombre: 'Ana',
+    apellido: 'Soto',
+    rut: '12345678-5',
+    email: 'ana@example.com',
+    password: 'Prueba1234',
+  });
+  expect(localStorage.getItem('clientes_los_maestros_v1')).toBeNull();
   fireEvent.change(screen.getByLabelText('Contraseña:', { exact: true }), {
-    target: { value: clave },
+    target: { value: 'Prueba1234' },
   });
   fireEvent.click(
     screen.getByRole('button', { name: 'Ingresar', exact: true }),
@@ -70,145 +94,122 @@ async function ingresar(clave = 'Prueba1234') {
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy(),
   );
-}
-
-it('el menú público solo muestra las cinco secciones y Mi cuenta reúne ingreso y registro', () => {
-  render(<App />);
-  expect(
-    within(screen.getByRole('navigation', { name: 'Navegación principal' }))
-      .getAllByRole('link')
-      .map((a) => a.textContent),
-  ).toEqual(['Inicio', 'Catálogo', 'Blog', 'Nosotros', 'Mi cuenta']);
-  expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: 'Registrar cuenta' })).toBeNull();
-  const crear = screen.getByRole('button', { name: 'Crear cuenta', exact: true });
-  expect(crear.getAttribute('aria-expanded')).toBe('false');
-  fireEvent.click(crear);
-  expect(screen.getByRole('heading', { name: 'Registrar cuenta' })).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión', exact: true }));
-  expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: 'Registrar cuenta' })).toBeNull();
-});
-
-it('registra, ingresa y conserva la sesión y el cupo de 100 mil al volver a montar la página', async () => {
-  const vista = render(<App />);
-  await registrar();
-  expect(
-    screen.getByLabelText('Correo electrónico:', { exact: true }).value,
-  ).toBe('nuevo@example.cl');
-  await ingresar();
+  const sesion = JSON.parse(localStorage.getItem('sesion_api_los_maestros_v1'));
+  expect(sesion.lineaCredito).toBe(100000);
+  expect(sesion.password).toBeUndefined();
+  expect(sesion.token).toBeTruthy();
   vista.unmount();
-  render(<App />);
-  expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Cuenta corriente', exact: true }),
+  vista = render(<App />);
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy(),
   );
-  expect(screen.getAllByText('$100.000').length).toBe(2);
-  expect(
-    JSON.parse(localStorage.getItem('clientes_los_maestros_v1'))[0].password,
-  ).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+  expect(localStorage.getItem('sesion_api_los_maestros_v1')).toBeNull();
+  vista.unmount();
 });
 
-it('un cliente no puede entrar a la administración por URL', () => {
-  sesion('cliente-demo');
+it('ADMIN crea, edita cupo y estado, y elimina clientes por API', async () => {
+  guardarSesionPrueba(estado.usuarios[0]);
+  render(<App />);
+  await screen.findByText('Juan Pérez');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Crear cliente', exact: true }),
+  );
+  const form = within(
+    screen.getByRole('heading', { name: 'Crear cliente' }).closest('form'),
+  );
+  for (const [label, value] of [
+    ['Nombre', 'Ana'],
+    ['Apellido', 'Soto'],
+    ['Correo electrónico', 'ana@example.com'],
+    ['RUT', '12345678-5'],
+    ['Contraseña', 'Prueba1234'],
+    ['Cupo de crédito (CLP)', '250000'],
+  ]) {
+    fireEvent.change(form.getByLabelText(label, { exact: true }), {
+      target: { value },
+    });
+  }
+  fireEvent.click(form.getByRole('button', { name: 'Crear cliente' }));
+  await screen.findByText('Cliente creado.');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Gestionar cuenta de Ana Soto' }),
+  );
+  fireEvent.change(screen.getByLabelText('Cupo de crédito (CLP)'), {
+    target: { value: '300000' },
+  });
+  fireEvent.click(screen.getByLabelText('Cuenta activa'));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  await screen.findByText('Cuenta actualizada.');
+  expect(
+    estado.usuarios.find((c) => c.email === 'ana@example.com').lineaCredito,
+  ).toBe(300000);
+  expect(
+    estado.usuarios.find((c) => c.email === 'ana@example.com').activo,
+  ).toBe(false);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Eliminar cliente Ana Soto' }),
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar eliminación' }),
+  );
+  await screen.findByText('Cliente eliminado.');
+  expect(screen.queryByText('Ana Soto')).toBeNull();
+  expect(
+    consultarApi.mock.calls
+      .filter(([ruta]) => ruta === '/api/v1/usuarios')
+      .every(([, opciones]) => opciones.token),
+  ).toBe(true);
+});
+
+it('un error al guardar no muestra un éxito ni cambia el cupo', async () => {
+  guardarSesionPrueba(estado.usuarios[0]);
+  estado.falloEdicion = true;
+  render(<App />);
+  await screen.findByText('Juan Pérez');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Gestionar cuenta de Juan Pérez' }),
+  );
+  fireEvent.change(screen.getByLabelText('Cupo de crédito (CLP)'), {
+    target: { value: '300000' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toMatch(/No se pudo guardar/),
+  );
+  expect(screen.queryByText('Cuenta actualizada.')).toBeNull();
+  expect(estado.usuarios[1].lineaCredito).toBe(100000);
+});
+
+it('un USER no puede abrir el panel de administración', async () => {
+  guardarSesionPrueba(estado.usuarios[1]);
   window.history.replaceState({}, '', '/admin');
   render(<App />);
   expect(
     screen.getByRole('heading', { name: 'Acceso restringido' }),
   ).toBeTruthy();
+  await waitFor(() => expect(consultarApi).toHaveBeenCalled());
+  expect(
+    consultarApi.mock.calls.some(([ruta]) => ruta === '/api/v1/usuarios'),
+  ).toBe(false);
 });
 
-it('el administrador cambia el cupo y el cliente recibe el nuevo valor al ingresar', async () => {
-  sesion('admin-demo');
-  const vista = render(<App />);
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Gestionar cuenta de Juan Pérez' }),
-  );
-  fireEvent.change(screen.getByLabelText('Cupo de crédito (CLP)'), {
-    target: { value: '250000' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-  expect(screen.getByRole('status').textContent).toMatch(/actualizada/);
-  vista.unmount();
-  sesion('cliente-demo');
+it('una respuesta 401 del perfil cierra la sesión persistida', async () => {
+  guardarSesionPrueba(estado.usuarios[1], true);
+  estado.sesionRechazada = true;
   render(<App />);
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Cuenta corriente', exact: true }),
-  );
-  expect(screen.getAllByText('$250.000').length).toBe(2);
+  await screen.findByRole('heading', { name: 'Iniciar sesión' });
+  expect(localStorage.getItem('sesion_api_los_maestros_v1')).toBeNull();
 });
 
-it('el cupo no se puede reducir por debajo de la deuda', () => {
-  const compra = crearPedido(vacio(), clienteDemo, {
-    productos: [{ id: 'MC001', cantidad: 2 }],
-    telefono: '+56912345678',
-    entrega: 'RETIRO',
-    metodo: 'CUENTA_CORRIENTE',
-    clave: 'prueba-deuda',
-  });
-  localStorage.setItem(CLAVE_COMPRAS, JSON.stringify(compra.datos));
-  sesion('admin-demo');
+it('descarta una sesión vencida antes de entrar', () => {
+  guardarSesionPrueba(estado.usuarios[1]);
+  const sesion = JSON.parse(
+    sessionStorage.getItem('sesion_api_los_maestros_v1'),
+  );
+  sesion.token = tokenPrueba(sesion.email, 1);
+  sessionStorage.setItem('sesion_api_los_maestros_v1', JSON.stringify(sesion));
   render(<App />);
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Gestionar cuenta de Juan Pérez' }),
-  );
-  fireEvent.change(screen.getByLabelText('Cupo de crédito (CLP)'), {
-    target: { value: '1000' },
-  });
-  fireEvent.submit(
-    screen.getByRole('button', { name: 'Guardar cambios' }).closest('form'),
-  );
-  expect(screen.getByRole('alert').textContent).toMatch(/saldo utilizado/);
-  expect(localStorage.getItem('ajustes_cuentas_los_maestros_v1')).toBeNull();
-});
-
-it('una cuenta desactivada por el administrador no puede iniciar sesión', async () => {
-  sesion('admin-demo');
-  render(<App />);
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Gestionar cuenta de Juan Pérez' }),
-  );
-  fireEvent.click(screen.getByLabelText('Cuenta activa'));
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
-  fireEvent.change(screen.getByLabelText('Correo electrónico:', { exact: true }), {
-    target: { value: clienteDemo.email },
-  });
-  fireEvent.change(screen.getByLabelText('Contraseña:', { exact: true }), {
-    target: { value: 'Demo1234' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
-  await waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toMatch(/desactivada/),
-  );
-});
-
-it('recupera una contraseña local con correo y RUT y permite ingresar con la nueva clave', async () => {
-  render(<App />);
-  await registrar();
-  fireEvent.click(
-    screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }),
-  );
-  fireEvent.change(screen.getByLabelText('Correo de tu cuenta'), {
-    target: { value: 'nuevo@example.cl' },
-  });
-  fireEvent.change(screen.getByLabelText('RUT de la cuenta'), {
-    target: { value: '12345678-5' },
-  });
-  fireEvent.change(screen.getByLabelText('Nueva contraseña', { exact: true }), {
-    target: { value: 'NuevaPrueba123' },
-  });
-  fireEvent.change(screen.getByLabelText('Confirmar nueva contraseña'), {
-    target: { value: 'NuevaPrueba123' },
-  });
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Actualizar contraseña' }),
-  );
-  await waitFor(() =>
-    expect(screen.getByRole('status').textContent).toMatch(
-      /Contraseña actualizada/,
-    ),
-  );
-  await ingresar('NuevaPrueba123');
+  expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy();
+  expect(consultarApi).not.toHaveBeenCalled();
 });

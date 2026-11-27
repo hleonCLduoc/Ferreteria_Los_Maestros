@@ -8,6 +8,9 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import App from '../App';
+import { consultarApi } from '../services/api';
+import { crearApiPrueba, guardarSesionPrueba } from './apiMock';
+vi.mock('../services/api', () => ({ consultarApi: vi.fn() }));
 import { CLAVE_COMPRAS } from '../services/compras';
 import { productos } from '../data/productos';
 
@@ -16,10 +19,8 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal('crypto', webcrypto);
-  localStorage.setItem(
-    'cliente_actual_los_maestros',
-    JSON.stringify('cliente-demo'),
-  );
+  const estado = crearApiPrueba(consultarApi);
+  guardarSesionPrueba(estado.usuarios[1], true);
   localStorage.setItem(
     'carrito_ferreteria',
     JSON.stringify([{ ...productos[0], cantidad: 1 }]),

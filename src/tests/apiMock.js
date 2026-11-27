@@ -1,0 +1,109 @@
+export function tokenPrueba(email, exp = Math.floor(Date.now() / 1000) + 3600) {
+  return `e30.${btoa(JSON.stringify({ sub: email, exp }))}.firma`;
+}
+
+export function crearApiPrueba(mock) {
+  const estado = {
+    usuarios: [
+      {
+        id: 1,
+        nombre: 'Administrador',
+        apellido: 'Los Maestros',
+        email: 'admin@losmaestros.cl',
+        password: 'Admin1234',
+        rol: 'ADMIN',
+        activo: true,
+        rut: '',
+        lineaCredito: 100000,
+        saldoUtilizado: 0,
+      },
+      {
+        id: 2,
+        nombre: 'Juan',
+        apellido: 'Pérez',
+        email: 'cliente@losmaestros.cl',
+        password: 'Demo1234',
+        rol: 'USER',
+        activo: true,
+        rut: '11111111-1',
+        lineaCredito: 100000,
+        saldoUtilizado: 0,
+      },
+    ],
+    siguiente: 3,
+    falloEdicion: false,
+    sesionRechazada: false,
+  };
+  const salida = (u) => {
+    const copia = { ...u };
+    delete copia.password;
+    return copia;
+  };
+  const error = (mensaje, status) => {
+    throw Object.assign(new Error(mensaje), { status });
+  };
+  mock.mockImplementation(
+    async (ruta, { metodo = 'GET', datos, token } = {}) => {
+      if (ruta.endsWith('/iniciar-sesion')) {
+        const u = estado.usuarios.find(
+          (c) => c.email === datos.email && c.password === datos.password,
+        );
+        if (!u || !u.activo) error('Credenciales inválidas', 401);
+        return { datos: { ...salida(u), token: tokenPrueba(u.email) } };
+      }
+      let sesion;
+      if (token) {
+        const email = JSON.parse(atob(token.split('.')[1])).sub;
+        sesion = estado.usuarios.find((c) => c.email === email);
+      }
+      if (ruta.endsWith('/mi-cuenta')) {
+        if (!sesion || estado.sesionRechazada) error('Sesión inválida', 401);
+        return salida(sesion);
+      }
+      if (metodo === 'POST') {
+        if (estado.usuarios.some((c) => c.email === datos.email))
+          error('El correo ya está registrado', 409);
+        const u = {
+          ...datos,
+          id: estado.siguiente++,
+          rol: 'USER',
+          activo: datos.activo ?? true,
+          lineaCredito: datos.lineaCredito ?? 100000,
+          saldoUtilizado: 0,
+        };
+        estado.usuarios.push(u);
+        return ruta.endsWith('/registrar') ? { datos: salida(u) } : salida(u);
+      }
+      if (metodo === 'GET' && ruta === '/api/v1/usuarios')
+        return estado.usuarios.map(salida);
+      const id = Number(ruta.split('/').at(-1));
+      const u = estado.usuarios.find((c) => c.id === id);
+      if (!u) error('Cliente no encontrado', 404);
+      if (metodo === 'PUT') {
+        if (estado.falloEdicion) error('No se pudo guardar', 503);
+        Object.assign(u, datos);
+        return salida(u);
+      }
+      if (metodo === 'DELETE') {
+        estado.usuarios = estado.usuarios.filter((c) => c.id !== id);
+        return null;
+      }
+      error('Ruta no encontrada', 404);
+    },
+  );
+  return estado;
+}
+
+export function guardarSesionPrueba(u, recordar = false) {
+  const sesion = {
+    ...u,
+    id: String(u.id),
+    token: tokenPrueba(u.email),
+    razonSocial: `${u.nombre} ${u.apellido}`,
+  };
+  delete sesion.password;
+  (recordar ? localStorage : sessionStorage).setItem(
+    'sesion_api_los_maestros_v1',
+    JSON.stringify(sesion),
+  );
+}
