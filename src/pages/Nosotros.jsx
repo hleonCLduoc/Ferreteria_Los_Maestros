@@ -1,3 +1,4 @@
+import { Contacto } from '../components/Contacto';
 export const Nosotros = () => {
   return (
     <section className="nosotros">
@@ -5,15 +6,14 @@ export const Nosotros = () => {
         <h2>Nuestra Historia</h2>
 
         <p>
-          Somos un negocio familiar de la Región de Coquimbo dedicado
-          a abastecer a los contratistas, maestros de obra y familias
-          de La Serena con materiales de construcción de calidad
-          y herramientas de confianza.
+          Somos un negocio familiar de la Región de Coquimbo dedicado a
+          abastecer a los contratistas, maestros de obra y familias de La Serena
+          con materiales de construcción de calidad y herramientas de confianza.
         </p>
 
         <p>
-          Contamos con 22 años de trayectoria apoyando los proyectos
-          de nuestra comunidad.
+          Contamos con 22 años de trayectoria apoyando los proyectos de nuestra
+          comunidad.
         </p>
       </div>
 
@@ -26,6 +26,7 @@ export const Nosotros = () => {
           />
         </div>
       </div>
+      <Contacto />
     </section>
   );
 };

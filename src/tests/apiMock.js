@@ -1,31 +1,34 @@
+import { productos as iniciales } from "../data/productos";
 export function tokenPrueba(email, exp = Math.floor(Date.now() / 1000) + 3600) {
   return `e30.${btoa(JSON.stringify({ sub: email, exp }))}.firma`;
 }
 
 export function crearApiPrueba(mock) {
   const estado = {
+    productos: iniciales.map((p) => ({ ...p, precio: p.precioNumero })),
+    mensajes: [],
     usuarios: [
       {
         id: 1,
-        nombre: 'Administrador',
-        apellido: 'Los Maestros',
-        email: 'admin@losmaestros.cl',
-        password: 'Admin1234',
-        rol: 'ADMIN',
+        nombre: "Administrador",
+        apellido: "Los Maestros",
+        email: "admin@losmaestros.cl",
+        password: "Admin1234",
+        rol: "ADMIN",
         activo: true,
-        rut: '',
+        rut: "",
         lineaCredito: 100000,
         saldoUtilizado: 0,
       },
       {
         id: 2,
-        nombre: 'Juan',
-        apellido: 'Pérez',
-        email: 'cliente@losmaestros.cl',
-        password: 'Demo1234',
-        rol: 'USER',
+        nombre: "Juan",
+        apellido: "Pérez",
+        email: "cliente@losmaestros.cl",
+        password: "Demo1234",
+        rol: "USER",
         activo: true,
-        rut: '11111111-1',
+        rut: "11111111-1",
         lineaCredito: 100000,
         saldoUtilizado: 0,
       },
@@ -43,52 +46,79 @@ export function crearApiPrueba(mock) {
     throw Object.assign(new Error(mensaje), { status });
   };
   mock.mockImplementation(
-    async (ruta, { metodo = 'GET', datos, token } = {}) => {
-      if (ruta.endsWith('/iniciar-sesion')) {
+    async (ruta, { metodo = "GET", datos, token } = {}) => {
+      if (ruta === "/api/v1/imagenes")
+        return { url: "https://imagenes.example/productos/foto.png" };
+      if (ruta === "/api/v1/productos/importar") return estado.productos;
+      if (ruta.startsWith("/api/v1/productos")) {
+        const id = decodeURIComponent(ruta.split("/").at(-1));
+        if (metodo === "GET") return estado.productos.map((p) => ({ ...p }));
+        if (metodo === "POST") {
+          estado.productos.push({ ...datos });
+          return { ...datos };
+        }
+        if (metodo === "PUT") {
+          estado.productos = estado.productos.map((p) =>
+            p.id === id ? { ...datos } : p,
+          );
+          return { ...datos };
+        }
+        if (metodo === "DELETE") {
+          estado.productos = estado.productos.filter((p) => p.id !== id);
+          return null;
+        }
+      }
+      if (ruta === "/api/v1/mensajes") {
+        if (metodo === "GET") return estado.mensajes;
+        const mensaje = { ...datos, id: estado.mensajes.length + 1 };
+        estado.mensajes.push(mensaje);
+        return mensaje;
+      }
+      if (ruta.endsWith("/iniciar-sesion")) {
         const u = estado.usuarios.find(
           (c) => c.email === datos.email && c.password === datos.password,
         );
-        if (!u || !u.activo) error('Credenciales inválidas', 401);
+        if (!u || !u.activo) error("Credenciales inválidas", 401);
         return { datos: { ...salida(u), token: tokenPrueba(u.email) } };
       }
       let sesion;
       if (token) {
-        const email = JSON.parse(atob(token.split('.')[1])).sub;
+        const email = JSON.parse(atob(token.split(".")[1])).sub;
         sesion = estado.usuarios.find((c) => c.email === email);
       }
-      if (ruta.endsWith('/mi-cuenta')) {
-        if (!sesion || estado.sesionRechazada) error('Sesión inválida', 401);
+      if (ruta.endsWith("/mi-cuenta")) {
+        if (!sesion || estado.sesionRechazada) error("Sesión inválida", 401);
         return salida(sesion);
       }
-      if (metodo === 'POST') {
+      if (metodo === "POST") {
         if (estado.usuarios.some((c) => c.email === datos.email))
-          error('El correo ya está registrado', 409);
+          error("El correo ya está registrado", 409);
         const u = {
           ...datos,
           id: estado.siguiente++,
-          rol: 'USER',
+          rol: "USER",
           activo: datos.activo ?? true,
           lineaCredito: datos.lineaCredito ?? 100000,
           saldoUtilizado: 0,
         };
         estado.usuarios.push(u);
-        return ruta.endsWith('/registrar') ? { datos: salida(u) } : salida(u);
+        return ruta.endsWith("/registrar") ? { datos: salida(u) } : salida(u);
       }
-      if (metodo === 'GET' && ruta === '/api/v1/usuarios')
+      if (metodo === "GET" && ruta === "/api/v1/usuarios")
         return estado.usuarios.map(salida);
-      const id = Number(ruta.split('/').at(-1));
+      const id = Number(ruta.split("/").at(-1));
       const u = estado.usuarios.find((c) => c.id === id);
-      if (!u) error('Cliente no encontrado', 404);
-      if (metodo === 'PUT') {
-        if (estado.falloEdicion) error('No se pudo guardar', 503);
+      if (!u) error("Cliente no encontrado", 404);
+      if (metodo === "PUT") {
+        if (estado.falloEdicion) error("No se pudo guardar", 503);
         Object.assign(u, datos);
         return salida(u);
       }
-      if (metodo === 'DELETE') {
+      if (metodo === "DELETE") {
         estado.usuarios = estado.usuarios.filter((c) => c.id !== id);
         return null;
       }
-      error('Ruta no encontrada', 404);
+      error("Ruta no encontrada", 404);
     },
   );
   return estado;
@@ -103,7 +133,7 @@ export function guardarSesionPrueba(u, recordar = false) {
   };
   delete sesion.password;
   (recordar ? localStorage : sessionStorage).setItem(
-    'sesion_api_los_maestros_v1',
+    "sesion_api_los_maestros_v1",
     JSON.stringify(sesion),
   );
 }

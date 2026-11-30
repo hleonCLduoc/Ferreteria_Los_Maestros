@@ -3,7 +3,7 @@ import { ProductCard } from '../components/ProductCard';
 import { useProductos } from '../context/productos';
 
 export const Home = () => {
-  const { productos } = useProductos();
+  const { productos, listo, error, cargarProductos } = useProductos();
   const destacados = ['MC001', 'HE001', 'JA004']
     .map((id) => productos.find((producto) => producto.id === id))
     .filter(Boolean);
@@ -13,6 +13,19 @@ export const Home = () => {
       {/* SECCIÓN CATÁLOGO Y DISPONIBILIDAD */}
       <section className="catalogo">
         <h2>Disponibilidad de Materiales</h2>
+        {error ? (
+          <p className="mensaje error" role="alert">
+            {error}{' '}
+            <button
+              className="enlace-boton"
+              onClick={() => cargarProductos().catch(() => {})}
+            >
+              Reintentar
+            </button>
+          </p>
+        ) : (
+          !listo && <p role="status">Cargando productos…</p>
+        )}
         <p>
           Consulta nuestro stock disponible antes de dirigirte a nuestra tienda
           física:

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { ContextoProductos } from './productos';
 import { ContextoCompras } from './compras';
 import { useAut } from './auth';
 import { leerJSON, guardarJSON } from '../services/almacenamiento';
 import * as operaciones from '../services/compras';
 export const ProveedorCompras = ({ children }) => {
   const { usuario } = useAut();
+  const { productos } = useContext(ContextoProductos);
   const [datos, setDatos] = useState(() =>
     operaciones.validarDatos(
       leerJSON(operaciones.CLAVE_COMPRAS, operaciones.vacio()),
@@ -22,7 +24,12 @@ export const ProveedorCompras = ({ children }) => {
     setDatos(siguiente);
   };
   const crearPedido = (entrada) => {
-    const resultado = operaciones.crearPedido(actual.current, usuario, entrada);
+    const resultado = operaciones.crearPedido(
+      actual.current,
+      usuario,
+      entrada,
+      productos,
+    );
     guardar(resultado.datos);
     return resultado.registro;
   };
@@ -31,6 +38,7 @@ export const ProveedorCompras = ({ children }) => {
       actual.current,
       usuario,
       entrada,
+      productos,
     );
     guardar(resultado.datos);
     return resultado.registro;
@@ -55,7 +63,7 @@ export const ProveedorCompras = ({ children }) => {
     .toReversed();
   const saldo = operaciones.saldoCuenta(datos, usuario?.id);
   const disponible = (id, reservaId) =>
-    operaciones.stockDisponible(datos, id, reservaId, ahora);
+    operaciones.stockDisponible(datos, id, reservaId, ahora, productos);
   const consultarCliente = (id) => {
     if (usuario?.rol !== 'ADMIN')
       throw new Error('Acceso reservado al administrador.');

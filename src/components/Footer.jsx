@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 export const Footer = () => {
   return (
     <footer>
@@ -8,6 +9,7 @@ export const Footer = () => {
         </div>
         <div className="footer-columna">
           <h3>Contacto y Dirección</h3>
+          <Link to="/nosotros#contacto">Escríbenos</Link>
           <p>📍 Av. Francisco de Aguirre #450, La Serena</p>
           <p>📞 +56 51 223 4455</p>
         </div>

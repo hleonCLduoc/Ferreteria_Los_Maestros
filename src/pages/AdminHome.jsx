@@ -1,3 +1,5 @@
+import { AdminProductos } from './AdminProductos';
+import { AdminMensajes } from './AdminMensajes';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAut } from '../context/auth';
@@ -27,6 +29,7 @@ export const AdminHome = () => {
     cerrarSesion,
   } = useAut();
   const { consultarCliente } = useCompras();
+  const [vista, setVista] = useState('cuentas');
   const [busqueda, setBusqueda] = useState('');
   const [edicion, setEdicion] = useState(null);
   const [confirmar, setConfirmar] = useState(null);
@@ -112,280 +115,308 @@ export const AdminHome = () => {
           </button>
         </div>
       </div>
-      <div className="indicadores-cuenta">
-        <div>
-          <span>Clientes registrados</span>
-          <strong>{cuentas.length}</strong>
-        </div>
-        <div>
-          <span>Cupos activos</span>
-          <strong>
-            {moneda(
-              cuentas
-                .filter((c) => c.activo)
-                .reduce((s, c) => s + c.lineaCredito, 0),
-            )}
-          </strong>
-        </div>
-        <div>
-          <span>Saldo total utilizado</span>
-          <strong>{moneda(cuentas.reduce((s, c) => s + c.saldo, 0))}</strong>
-        </div>
-      </div>
-      {mensaje && (
-        <p className="mensaje" role="status">
-          {mensaje}
-        </p>
-      )}
-      {(error || errorClientes) && (
-        <p className="mensaje error" role="alert">
-          {error || errorClientes}
-        </p>
-      )}
-      <section className="panel-proceso">
-        <div className="acciones-cuenta">
+      <div className="acciones" aria-label="Secciones de administración">
+        {[
+          ['cuentas', 'Clientes'],
+          ['productos', 'Productos'],
+          ['mensajes', 'Mensajes'],
+        ].map(([id, texto]) => (
           <button
-            className="boton-reserva"
-            onClick={() => elegir()}
-            disabled={enviando}
-          >
-            Crear cliente
-          </button>
-          <button
+            key={id}
             className="boton-secundario"
-            disabled={cargandoClientes || enviando}
-            onClick={() => cargarClientes().catch(() => {})}
+            aria-pressed={vista === id}
+            onClick={() => setVista(id)}
           >
-            Actualizar lista
+            {texto}
           </button>
-        </div>
-        <div className="grupo-formulario">
-          <label htmlFor="buscar-cuentas">
-            Buscar cliente por nombre, correo o RUT
-          </label>
-          <input
-            id="buscar-cuentas"
-            type="search"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar cliente…"
-          />
-        </div>
-        {cargandoClientes && <p role="status">Cargando clientes…</p>}
-        <div className="tabla-cuentas">
-          <table>
-            <caption>Clientes</caption>
-            <thead>
-              <tr>
-                <th>Cliente</th>
-                <th>Cupo aprobado</th>
-                <th>Saldo utilizado</th>
-                <th>Disponible</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtradas.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <strong>{c.razonSocial}</strong>
-                    <small>{c.email}</small>
-                    <small>{c.rut}</small>
-                  </td>
-                  <td>{moneda(c.lineaCredito)}</td>
-                  <td>{moneda(c.saldo)}</td>
-                  <td>{moneda(c.lineaCredito - c.saldo)}</td>
-                  <td>
-                    <span
-                      className={`estado ${c.activo ? 'positivo' : 'neutro'}`}
-                    >
-                      {c.activo ? 'Activa' : 'Desactivada'}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="acciones">
-                      <button
-                        className="boton-secundario"
-                        aria-label={`Gestionar cuenta de ${c.razonSocial}`}
-                        disabled={enviando}
-                        onClick={() => elegir(c)}
-                      >
-                        Gestionar
-                      </button>
-                      <button
-                        className="boton-secundario"
-                        aria-label={`Eliminar cliente ${c.razonSocial}`}
-                        disabled={enviando}
-                        onClick={() => {
-                          setConfirmar(c);
-                          setError('');
-                          setMensaje('');
-                        }}
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!cargandoClientes && !filtradas.length && (
-          <p>No hay clientes que coincidan con la búsqueda.</p>
-        )}
-      </section>
-      {confirmar && (
-        <div
-          className="mensaje"
-          role="alertdialog"
-          aria-modal="false"
-          aria-label="Confirmar eliminación"
-        >
-          <p>¿Eliminar la cuenta de {confirmar.razonSocial}?</p>
-          <div className="acciones">
-            <button
-              className="boton-peligro"
-              disabled={enviando}
-              onClick={eliminar}
-            >
-              Confirmar eliminación
-            </button>
-            <button
-              className="boton-secundario"
-              disabled={enviando}
-              onClick={() => setConfirmar(null)}
-            >
-              Cancelar
-            </button>
-          </div>
-        </div>
-      )}
-      {edicion && (
-        <div className="cuenta-resumen">
-          <form className="panel-proceso" onSubmit={guardar}>
-            <h3>
-              {edicion.id
-                ? `Cuenta de ${seleccionado?.razonSocial || ''}`
-                : 'Crear cliente'}
-            </h3>
-            <fieldset disabled={enviando}>
-              {[
-                ['nombre', 'Nombre', 'text'],
-                ['apellido', 'Apellido', 'text'],
-                ['email', 'Correo electrónico', 'email'],
-                ['rut', 'RUT', 'text'],
-                [
-                  'password',
-                  edicion.id ? 'Nueva contraseña (opcional)' : 'Contraseña',
-                  'password',
-                ],
-              ].map(([campo, label, tipo]) => (
-                <div className="grupo-formulario" key={campo}>
-                  <label htmlFor={`cliente-${campo}`}>{label}</label>
-                  <input
-                    id={`cliente-${campo}`}
-                    name={campo}
-                    type={tipo}
-                    value={edicion[campo] || ''}
-                    onChange={cambiar}
-                    required={
-                      campo === 'password'
-                        ? !edicion.id
-                        : campo === 'rut'
-                          ? !edicion.id
-                          : true
-                    }
-                    minLength={campo === 'password' ? 8 : undefined}
-                    maxLength={
-                      campo === 'password' ? 72 : campo === 'rut' ? 12 : 200
-                    }
-                    autoComplete={
-                      campo === 'password' ? 'new-password' : undefined
-                    }
-                  />
-                </div>
-              ))}
-              <div className="grupo-formulario">
-                <label htmlFor="cupo-cliente">Cupo de crédito (CLP)</label>
-                <input
-                  id="cupo-cliente"
-                  name="lineaCredito"
-                  type="number"
-                  min={seleccionado?.saldo || 0}
-                  max={100000000}
-                  step={1}
-                  required
-                  value={edicion.lineaCredito}
-                  onChange={cambiar}
-                />
-                {seleccionado && (
-                  <small>Saldo utilizado: {moneda(seleccionado.saldo)}.</small>
+        ))}
+      </div>
+      {vista === 'cuentas' ? (
+        <>
+          <div className="indicadores-cuenta">
+            <div>
+              <span>Clientes registrados</span>
+              <strong>{cuentas.length}</strong>
+            </div>
+            <div>
+              <span>Cupos activos</span>
+              <strong>
+                {moneda(
+                  cuentas
+                    .filter((c) => c.activo)
+                    .reduce((s, c) => s + c.lineaCredito, 0),
                 )}
-              </div>
-              <label className="opcion-check">
-                <input
-                  type="checkbox"
-                  checked={edicion.activo}
-                  onChange={(e) =>
-                    setEdicion({ ...edicion, activo: e.target.checked })
-                  }
-                />{' '}
-                Cuenta activa
-              </label>
-              <button className="boton-enviar">
-                {enviando
-                  ? 'Guardando…'
-                  : edicion.id
-                    ? 'Guardar cambios'
-                    : 'Crear cliente'}
+              </strong>
+            </div>
+            <div>
+              <span>Saldo total utilizado</span>
+              <strong>
+                {moneda(cuentas.reduce((s, c) => s + c.saldo, 0))}
+              </strong>
+            </div>
+          </div>
+          {mensaje && (
+            <p className="mensaje" role="status">
+              {mensaje}
+            </p>
+          )}
+          {(error || errorClientes) && (
+            <p className="mensaje error" role="alert">
+              {error || errorClientes}
+            </p>
+          )}
+          <section className="panel-proceso">
+            <div className="acciones-cuenta">
+              <button
+                className="boton-reserva"
+                onClick={() => elegir()}
+                disabled={enviando}
+              >
+                Crear cliente
               </button>
               <button
-                className="enlace-boton"
-                type="button"
-                onClick={() => setEdicion(null)}
+                className="boton-secundario"
+                disabled={cargandoClientes || enviando}
+                onClick={() => cargarClientes().catch(() => {})}
               >
-                Cancelar
+                Actualizar lista
               </button>
-            </fieldset>
-          </form>
-          {seleccionado && (
-            <section className="panel-proceso">
-              <h3>Actividad del cliente</h3>
-              <h4>Compras</h4>
-              {seleccionado.pedidos.length ? (
-                <ul className="lista-movimientos">
-                  {seleccionado.pedidos.map((p) => (
-                    <li key={p.id}>
-                      <span>
-                        {p.numero} · {fechaHora(p.fecha)}
-                      </span>
-                      <strong>{moneda(p.total)}</strong>
-                    </li>
+            </div>
+            <div className="grupo-formulario">
+              <label htmlFor="buscar-cuentas">
+                Buscar cliente por nombre, correo o RUT
+              </label>
+              <input
+                id="buscar-cuentas"
+                type="search"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar cliente…"
+              />
+            </div>
+            {cargandoClientes && <p role="status">Cargando clientes…</p>}
+            <div className="tabla-cuentas">
+              <table>
+                <caption>Clientes</caption>
+                <thead>
+                  <tr>
+                    <th>Cliente</th>
+                    <th>Cupo aprobado</th>
+                    <th>Saldo utilizado</th>
+                    <th>Disponible</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtradas.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <strong>{c.razonSocial}</strong>
+                        <small>{c.email}</small>
+                        <small>{c.rut}</small>
+                      </td>
+                      <td>{moneda(c.lineaCredito)}</td>
+                      <td>{moneda(c.saldo)}</td>
+                      <td>{moneda(c.lineaCredito - c.saldo)}</td>
+                      <td>
+                        <span
+                          className={`estado ${c.activo ? 'positivo' : 'neutro'}`}
+                        >
+                          {c.activo ? 'Activa' : 'Desactivada'}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="acciones">
+                          <button
+                            className="boton-secundario"
+                            aria-label={`Gestionar cuenta de ${c.razonSocial}`}
+                            disabled={enviando}
+                            onClick={() => elegir(c)}
+                          >
+                            Gestionar
+                          </button>
+                          <button
+                            className="boton-secundario"
+                            aria-label={`Eliminar cliente ${c.razonSocial}`}
+                            disabled={enviando}
+                            onClick={() => {
+                              setConfirmar(c);
+                              setError('');
+                              setMensaje('');
+                            }}
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
                   ))}
-                </ul>
-              ) : (
-                <p>Este cliente aún no tiene compras.</p>
-              )}
-              <h4>Reservas</h4>
-              {seleccionado.reservas.length ? (
-                <ul className="lista-movimientos">
-                  {seleccionado.reservas.map((r) => (
-                    <li key={r.id}>
-                      <span>
-                        {r.numero} · {r.estado}
-                      </span>
-                      <strong>{moneda(r.total)}</strong>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>No tiene reservas registradas.</p>
-              )}
-            </section>
+                </tbody>
+              </table>
+            </div>
+            {!cargandoClientes && !filtradas.length && (
+              <p>No hay clientes que coincidan con la búsqueda.</p>
+            )}
+          </section>
+          {confirmar && (
+            <div
+              className="mensaje"
+              role="alertdialog"
+              aria-modal="false"
+              aria-label="Confirmar eliminación"
+            >
+              <p>¿Eliminar la cuenta de {confirmar.razonSocial}?</p>
+              <div className="acciones">
+                <button
+                  className="boton-peligro"
+                  disabled={enviando}
+                  onClick={eliminar}
+                >
+                  Confirmar eliminación
+                </button>
+                <button
+                  className="boton-secundario"
+                  disabled={enviando}
+                  onClick={() => setConfirmar(null)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
           )}
-        </div>
+          {edicion && (
+            <div className="cuenta-resumen">
+              <form className="panel-proceso" onSubmit={guardar}>
+                <h3>
+                  {edicion.id
+                    ? `Cuenta de ${seleccionado?.razonSocial || ''}`
+                    : 'Crear cliente'}
+                </h3>
+                <fieldset disabled={enviando}>
+                  {[
+                    ['nombre', 'Nombre', 'text'],
+                    ['apellido', 'Apellido', 'text'],
+                    ['email', 'Correo electrónico', 'email'],
+                    ['rut', 'RUT', 'text'],
+                    [
+                      'password',
+                      edicion.id ? 'Nueva contraseña (opcional)' : 'Contraseña',
+                      'password',
+                    ],
+                  ].map(([campo, label, tipo]) => (
+                    <div className="grupo-formulario" key={campo}>
+                      <label htmlFor={`cliente-${campo}`}>{label}</label>
+                      <input
+                        id={`cliente-${campo}`}
+                        name={campo}
+                        type={tipo}
+                        value={edicion[campo] || ''}
+                        onChange={cambiar}
+                        required={
+                          campo === 'password'
+                            ? !edicion.id
+                            : campo === 'rut'
+                              ? !edicion.id
+                              : true
+                        }
+                        minLength={campo === 'password' ? 8 : undefined}
+                        maxLength={
+                          campo === 'password' ? 72 : campo === 'rut' ? 12 : 200
+                        }
+                        autoComplete={
+                          campo === 'password' ? 'new-password' : undefined
+                        }
+                      />
+                    </div>
+                  ))}
+                  <div className="grupo-formulario">
+                    <label htmlFor="cupo-cliente">Cupo de crédito (CLP)</label>
+                    <input
+                      id="cupo-cliente"
+                      name="lineaCredito"
+                      type="number"
+                      min={seleccionado?.saldo || 0}
+                      max={100000000}
+                      step={1}
+                      required
+                      value={edicion.lineaCredito}
+                      onChange={cambiar}
+                    />
+                    {seleccionado && (
+                      <small>
+                        Saldo utilizado: {moneda(seleccionado.saldo)}.
+                      </small>
+                    )}
+                  </div>
+                  <label className="opcion-check">
+                    <input
+                      type="checkbox"
+                      checked={edicion.activo}
+                      onChange={(e) =>
+                        setEdicion({ ...edicion, activo: e.target.checked })
+                      }
+                    />{' '}
+                    Cuenta activa
+                  </label>
+                  <button className="boton-enviar">
+                    {enviando
+                      ? 'Guardando…'
+                      : edicion.id
+                        ? 'Guardar cambios'
+                        : 'Crear cliente'}
+                  </button>
+                  <button
+                    className="enlace-boton"
+                    type="button"
+                    onClick={() => setEdicion(null)}
+                  >
+                    Cancelar
+                  </button>
+                </fieldset>
+              </form>
+              {seleccionado && (
+                <section className="panel-proceso">
+                  <h3>Actividad del cliente</h3>
+                  <h4>Compras</h4>
+                  {seleccionado.pedidos.length ? (
+                    <ul className="lista-movimientos">
+                      {seleccionado.pedidos.map((p) => (
+                        <li key={p.id}>
+                          <span>
+                            {p.numero} · {fechaHora(p.fecha)}
+                          </span>
+                          <strong>{moneda(p.total)}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>Este cliente aún no tiene compras.</p>
+                  )}
+                  <h4>Reservas</h4>
+                  {seleccionado.reservas.length ? (
+                    <ul className="lista-movimientos">
+                      {seleccionado.reservas.map((r) => (
+                        <li key={r.id}>
+                          <span>
+                            {r.numero} · {r.estado}
+                          </span>
+                          <strong>{moneda(r.total)}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>No tiene reservas registradas.</p>
+                  )}
+                </section>
+              )}
+            </div>
+          )}
+        </>
+      ) : vista === 'productos' ? (
+        <AdminProductos />
+      ) : (
+        <AdminMensajes />
       )}
     </section>
   );

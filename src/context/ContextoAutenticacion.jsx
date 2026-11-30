@@ -69,13 +69,12 @@ export const ProveedorAut = ({ children }) => {
 
   const guardarSesion = useCallback((sesion, recordar) => {
     const persistir = recordar ?? !!localStorage.getItem(CLAVE_SESION);
-    localStorage.removeItem(CLAVE_SESION);
-    sessionStorage.removeItem(CLAVE_SESION);
-    guardarJSON(
-      CLAVE_SESION,
-      sesion,
-      persistir ? localStorage : sessionStorage,
-    );
+    const destino = persistir ? localStorage : sessionStorage;
+    const otro = persistir ? sessionStorage : localStorage;
+    if (destino.getItem(CLAVE_SESION) !== JSON.stringify(sesion)) {
+      guardarJSON(CLAVE_SESION, sesion, destino);
+    }
+    if (otro.getItem(CLAVE_SESION) !== null) otro.removeItem(CLAVE_SESION);
     actual.current = sesion;
     setUsuario(sesion);
   }, []);
@@ -121,7 +120,10 @@ export const ProveedorAut = ({ children }) => {
   useEffect(() => {
     if (!usuario?.token) return;
     let vigente = true;
+    let refrescando = false;
     const refrescar = async () => {
+      if (refrescando || !vigente) return;
+      refrescando = true;
       try {
         const datos = await llamar('/api/v1/usuarios/mi-cuenta');
         if (vigente) {
@@ -130,6 +132,8 @@ export const ProveedorAut = ({ children }) => {
         }
       } catch (error) {
         if (vigente && error.status !== 401) setErrorClientes(error.message);
+      } finally {
+        refrescando = false;
       }
     };
     refrescar();

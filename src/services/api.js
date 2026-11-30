@@ -1,19 +1,21 @@
-const API_URL = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
+const API_URL = import.meta.env.VITE_API_URL?.replace(/\/$/, "");
 
 export async function consultarApi(
   ruta,
-  { metodo = 'GET', datos, token } = {},
+  { metodo = "GET", datos, token } = {},
 ) {
   if (!API_URL) {
-    throw new Error('Falta configurar VITE_API_URL');
+    throw new Error("Falta configurar VITE_API_URL");
   }
 
   const headers = {
-    Accept: 'application/json',
+    Accept: "application/json",
   };
 
-  if (datos !== undefined) {
-    headers['Content-Type'] = 'application/json';
+  const esArchivo = datos instanceof FormData;
+
+  if (datos !== undefined && !esArchivo) {
+    headers["Content-Type"] = "application/json";
   }
 
   if (token) {
@@ -23,7 +25,11 @@ export async function consultarApi(
   const respuesta = await fetch(`${API_URL}${ruta}`, {
     method: metodo,
     headers,
-    body: datos !== undefined ? JSON.stringify(datos) : undefined,
+    body: esArchivo
+      ? datos
+      : datos !== undefined
+        ? JSON.stringify(datos)
+        : undefined,
   });
 
   if (respuesta.status === 204) {
@@ -44,7 +50,7 @@ export async function consultarApi(
   }
 
   if (resultado === null) {
-    throw new Error('El servidor no devolvió una respuesta válida');
+    throw new Error("El servidor no devolvió una respuesta válida");
   }
 
   return resultado;

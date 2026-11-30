@@ -34,10 +34,18 @@ La recuperación local de contraseñas se retiró: no modifica contraseñas de S
 
 Los clientes, RUT, cupos, estado y autenticación se guardan en el backend y su PostgreSQL. La lista de clientes de ejemplo y las claves locales ya no autentican usuarios.
 
-El catálogo, las compras, reservas, abonos y movimientos conservan por ahora la simulación local. No constituyen una contabilidad compartida entre navegadores. El panel respeta el saldo simulado disponible en este navegador al reducir cupos y evita eliminar clientes con movimientos locales. El backend también impide reducir el cupo por debajo de su saldo registrado, pero las compras simuladas todavía no alimentan ese saldo. La sincronización de pedidos y deuda queda pendiente de la integración de compras.
+El catálogo se consulta desde la API, con precios numéricos adaptados a moneda en React. ADMIN puede crear, editar y eliminar productos y cargar el catálogo inicial de 85 artículos sin sobrescribir códigos existentes.
+
+Nosotros incluye el formulario de contacto público; ADMIN consulta sus mensajes desde Mi cuenta.
+
+Las compras, reservas, abonos y movimientos conservan por ahora la simulación local. No constituyen una contabilidad compartida entre navegadores. El panel respeta el saldo simulado disponible en este navegador al reducir cupos y evita eliminar clientes con movimientos locales. El backend también impide reducir el cupo por debajo de su saldo registrado, pero las compras simuladas todavía no alimentan ese saldo. La sincronización de pedidos y deuda queda pendiente de la integración de compras.
 
 ## Comprobación
 
-Las pruebas de React simulan las respuestas HTTP para comprobar el registro sin privilegios, persistencia de sesión, permisos, creación, edición y eliminación administrativa, errores al guardar y cierre por 401. No usan credenciales reales ni acceden a Supabase.
+Las 47 pruebas de React incluyen catálogo público desde API, CRUD administrativo de productos y envío/consulta de contacto, además de el registro sin privilegios, persistencia de sesión, permisos, creación, edición y eliminación administrativa, errores al guardar y cierre por 401. No usan credenciales reales ni acceden a Supabase.
 
-Para publicar este bloque, desplegar primero el backend con los nuevos campos y `/api/v1/usuarios/mi-cuenta`, y después el frontend. Los tokens anteriores al cambio de versión deben reemplazarse iniciando sesión nuevamente.
+Para publicar este bloque, desplegar primero el backend con catálogo público, validación de productos y `/api/v1/productos/importar`, y después el frontend. La variable VITE_API_URL de Vercel debe apuntar al backend publicado. Los tokens anteriores al cambio de versión deben reemplazarse iniciando sesión nuevamente.
+
+## Fotos de productos
+
+En Mi cuenta → Productos, ADMIN puede seleccionar JPG, PNG o WebP de hasta 3 MB. La imagen se envía al backend como FormData con JWT. Al guardar el producto se persiste la URL devuelta. El bucket y la clave privada de Supabase se configuran en Java/Render, nunca en Vercel. La configuración inicial y la prueba real de Storage siguen pendientes.

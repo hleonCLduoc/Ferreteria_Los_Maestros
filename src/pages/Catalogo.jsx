@@ -3,7 +3,7 @@ import { ProductCard } from '../components/ProductCard';
 import { useProductos } from '../context/productos';
 
 export const Catalogo = () => {
-  const { productos } = useProductos();
+  const { productos, listo, error, cargarProductos } = useProductos();
   const categorias = [...new Set(productos.map((p) => p.categoria))];
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('');
   const [busqueda, setBusqueda] = useState('');
@@ -38,6 +38,19 @@ export const Catalogo = () => {
   return (
     <section className="catalogo">
       <h2>Catálogo de productos</h2>
+      {error ? (
+        <p className="mensaje error" role="alert">
+          {error}{' '}
+          <button
+            className="enlace-boton"
+            onClick={() => cargarProductos().catch(() => {})}
+          >
+            Reintentar
+          </button>
+        </p>
+      ) : (
+        !listo && <p role="status">Cargando productos…</p>
+      )}
       <p>Encuentra herramientas y materiales para tus proyectos.</p>
 
       {/* Controles de filtro y búsqueda */}

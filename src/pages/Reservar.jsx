@@ -23,7 +23,8 @@ export const Reservar = () => {
     [telefono, setTelefono] = useState(''),
     [error, setError] = useState('');
   const enviando = useRef(false);
-  const seleccionado = productos.find((p) => p.id === productoId);
+  const idElegido = productoId || productos.find((p) => p.stock > 0)?.id || '';
+  const seleccionado = productos.find((p) => p.id === idElegido);
   const lineas = desdeCarrito
     ? carrito
     : seleccionado
@@ -47,9 +48,7 @@ export const Reservar = () => {
     <section>
       <div className="encabezado-pagina">
         <h2>Reserva tus materiales</h2>
-        <p>
-          Reserva por 24 horas.
-        </p>
+        <p>Reserva por 24 horas.</p>
       </div>
       <div className="compra-layout">
         <form className="panel-proceso" onSubmit={enviar}>
@@ -68,7 +67,7 @@ export const Reservar = () => {
                 <label htmlFor="reserva-producto">Producto a reservar</label>
                 <select
                   id="reserva-producto"
-                  value={productoId}
+                  value={idElegido}
                   onChange={(e) => {
                     setProductoId(e.target.value);
                     setCantidad(1);

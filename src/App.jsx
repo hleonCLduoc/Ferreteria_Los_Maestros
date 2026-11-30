@@ -23,8 +23,8 @@ import { NotFound } from './pages/NotFound';
 export default function App() {
   return (
     <ProveedorAut>
-      <ProveedorCompras>
-        <ProveedorProductos>
+      <ProveedorProductos>
+        <ProveedorCompras>
           <ProveedorCarrito>
             <BrowserRouter>
               <VolverArriba />
@@ -57,8 +57,8 @@ export default function App() {
               <Footer />
             </BrowserRouter>
           </ProveedorCarrito>
-        </ProveedorProductos>
-      </ProveedorCompras>
+        </ProveedorCompras>
+      </ProveedorProductos>
     </ProveedorAut>
   );
 }

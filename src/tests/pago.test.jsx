@@ -1,5 +1,6 @@
 import {
   cleanup,
+  act,
   fireEvent,
   render,
   screen,
@@ -34,7 +35,9 @@ afterEach(() => {
 });
 
 it('un pago rechazado conserva el carrito y permite reintentar hasta obtener el comprobante', async () => {
-  render(<App />);
+  await act(async () => {
+    render(<App />);
+  });
   fireEvent.change(screen.getByLabelText('Teléfono de contacto'), {
     target: { value: '+56912345678' },
   });

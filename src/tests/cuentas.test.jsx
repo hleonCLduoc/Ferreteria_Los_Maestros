@@ -211,5 +211,37 @@ it('descarta una sesión vencida antes de entrar', () => {
   sessionStorage.setItem('sesion_api_los_maestros_v1', JSON.stringify(sesion));
   render(<App />);
   expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy();
-  expect(consultarApi).not.toHaveBeenCalled();
+  expect(
+    consultarApi.mock.calls.some(([ruta]) => ruta.includes('/usuarios')),
+  ).toBe(false);
+});
+
+it('no reescribe una sesión sin cambios al volver a la pestaña', async () => {
+  guardarSesionPrueba(estado.usuarios[0], true);
+  render(<App />);
+  await screen.findByText('Juan Pérez');
+  await waitFor(() => expect(screen.queryByText('Cargando clientes…')).toBeNull());
+  const escribir = vi.spyOn(Storage.prototype, 'setItem');
+  const borrar = vi.spyOn(Storage.prototype, 'removeItem');
+  consultarApi.mockClear();
+  fireEvent.focus(window);
+  await waitFor(() => expect(consultarApi.mock.calls.some(([ruta]) => ruta === '/api/v1/usuarios')).toBe(true));
+  await waitFor(() => expect(screen.queryByText('Cargando clientes…')).toBeNull());
+  expect(escribir.mock.calls.filter(([clave]) => clave === 'sesion_api_los_maestros_v1')).toHaveLength(0);
+  expect(borrar.mock.calls.filter(([clave]) => clave === 'sesion_api_los_maestros_v1')).toHaveLength(0);
+});
+
+it('mantiene visible la cuenta del cliente al refrescar su sesión sin cambios', async () => {
+  guardarSesionPrueba(estado.usuarios[1], true);
+  render(<App />);
+  await screen.findAllByText('Juan Pérez', { exact: false });
+  await waitFor(() => expect(consultarApi.mock.calls.some(([ruta]) => ruta === '/api/v1/usuarios/mi-cuenta')).toBe(true));
+  const escribir = vi.spyOn(Storage.prototype, 'setItem');
+  const borrar = vi.spyOn(Storage.prototype, 'removeItem');
+  consultarApi.mockClear();
+  fireEvent.focus(window);
+  await waitFor(() => expect(consultarApi.mock.calls.some(([ruta]) => ruta === '/api/v1/usuarios/mi-cuenta')).toBe(true));
+  expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).toBeNull();
+  expect(escribir.mock.calls.filter(([clave]) => clave === 'sesion_api_los_maestros_v1')).toHaveLength(0);
+  expect(borrar.mock.calls.filter(([clave]) => clave === 'sesion_api_los_maestros_v1')).toHaveLength(0);
 });

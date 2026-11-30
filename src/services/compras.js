@@ -51,8 +51,9 @@ export function stockDisponible(
   id,
   excluirReserva = '',
   ahora = Date.now(),
+  catalogo = productos,
 ) {
-  const inicial = productos.find((p) => p.id === id)?.stock ?? 0;
+  const inicial = catalogo.find((p) => p.id === id)?.stock ?? 0;
   const ocupados = [
     ...datos.pedidos.filter((p) => p.estado !== 'CANCELADO'),
     ...datos.reservas.filter(
@@ -72,12 +73,12 @@ export function stockDisponible(
       ),
   );
 }
-function prepararLineas(datos, lineas, reservaId) {
+function prepararLineas(datos, lineas, reservaId, catalogo = productos) {
   if (!Array.isArray(lineas) || !lineas.length)
     throw new Error('Agrega al menos un producto.');
   const ids = new Set();
   return lineas.map((linea) => {
-    const p = productos.find((p) => p.id === linea.id);
+    const p = catalogo.find((p) => p.id === linea.id);
     const cantidad = Number(linea.cantidad);
     if (
       !p ||
@@ -87,9 +88,11 @@ function prepararLineas(datos, lineas, reservaId) {
       cantidad < 1
     )
       throw new Error('Revisa los productos y sus cantidades.');
-    if (cantidad > stockDisponible(datos, p.id, reservaId))
+    if (
+      cantidad > stockDisponible(datos, p.id, reservaId, Date.now(), catalogo)
+    )
       throw new Error(
-        `Solo quedan ${stockDisponible(datos, p.id, reservaId)} unidades de ${p.nombre}.`,
+        `Solo quedan ${stockDisponible(datos, p.id, reservaId, Date.now(), catalogo)} unidades de ${p.nombre}.`,
       );
     ids.add(p.id);
     return {
@@ -119,10 +122,15 @@ export function saldoCuenta(datos, clienteId) {
     .filter((p) => p.clienteId === clienteId && p.estado !== 'CANCELADO')
     .reduce((s, p) => s + (p.saldoPendiente || 0), 0);
 }
-export function crearReserva(datos, usuario, entrada) {
+export function crearReserva(datos, usuario, entrada, catalogo = productos) {
   if (!usuario) throw new Error('Inicia sesión para reservar.');
   contacto({ ...entrada, entrega: 'RETIRO' });
-  const articulos = prepararLineas(datos, entrada.productos);
+  const articulos = prepararLineas(
+    datos,
+    entrada.productos,
+    undefined,
+    catalogo,
+  );
   const fecha = new Date();
   const reserva = {
     id: crypto.randomUUID(),
@@ -140,7 +148,7 @@ export function crearReserva(datos, usuario, entrada) {
     registro: reserva,
   };
 }
-export function crearPedido(datos, usuario, entrada) {
+export function crearPedido(datos, usuario, entrada, catalogo = productos) {
   if (!usuario) throw new Error('Inicia sesión para completar la compra.');
   const anterior = datos.pedidos.find(
     (p) => p.clienteId === usuario.id && p.clave === entrada.clave,
@@ -158,6 +166,7 @@ export function crearPedido(datos, usuario, entrada) {
     datos,
     reserva ? reserva.productos : entrada.productos,
     reserva?.id,
+    catalogo,
   );
   const total = totalDe(articulos);
   if (
