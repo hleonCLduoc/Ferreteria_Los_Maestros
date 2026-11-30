@@ -7,6 +7,7 @@ export function crearApiPrueba(mock) {
   const estado = {
     productos: iniciales.map((p) => ({ ...p, precio: p.precioNumero })),
     mensajes: [],
+    pedidos: [],
     usuarios: [
       {
         id: 1,
@@ -85,6 +86,39 @@ export function crearApiPrueba(mock) {
       if (token) {
         const email = JSON.parse(atob(token.split(".")[1])).sub;
         sesion = estado.usuarios.find((c) => c.email === email);
+      }
+      if (ruta.startsWith("/api/v1/pedidos")) {
+        if (!sesion) error("Sesi�n inv�lida", 401);
+        if (ruta === "/api/v1/pedidos" && metodo === "GET") {
+          if (sesion.rol !== "ADMIN") error("Sin permiso", 403);
+          return estado.pedidos.map((p) => ({ ...p }));
+        }
+        if (ruta.endsWith("/mios"))
+          return estado.pedidos
+            .filter((p) => String(p.clienteId) === String(sesion.id))
+            .map((p) => ({ ...p }));
+        if (ruta === "/api/v1/pedidos" && metodo === "POST") {
+          const previo = estado.pedidos.find((p) => p.id === datos.id);
+          if (previo) return { ...previo };
+          const pedido = {
+            ...datos,
+            numero: `PED-${datos.id.slice(0, 8)}`,
+            clienteId: sesion.id,
+            clienteNombre: `${sesion.nombre} ${sesion.apellido}`,
+            clienteEmail: sesion.email,
+          };
+          estado.pedidos.push(pedido);
+          return { ...pedido };
+        }
+        if (ruta.endsWith("/abonos")) return estado.pedidos;
+        const pedido = estado.pedidos.find((p) => p.id === ruta.split("/")[4]);
+        if (!pedido) error("Pedido no encontrado", 404);
+        if (ruta.endsWith("/pago")) pedido.estadoPago = "PAGADO";
+        if (ruta.endsWith("/cancelacion")) {
+          pedido.estado = "CANCELADO";
+          pedido.saldoPendiente = 0;
+        }
+        return { ...pedido };
       }
       if (ruta.endsWith("/mi-cuenta")) {
         if (!sesion || estado.sesionRechazada) error("Sesión inválida", 401);

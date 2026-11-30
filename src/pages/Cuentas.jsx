@@ -1,30 +1,32 @@
-import { useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { useAut } from '../context/auth';
-import { useCompras } from '../context/compras';
-import { moneda, fechaHora } from '../services/almacenamiento';
-import { ResumenCompra } from '../components/ResumenCompra';
-import { PagoPrueba } from '../components/PagoPrueba';
+import { useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useAut } from "../context/auth";
+import { useCompras } from "../context/compras";
+import { moneda, fechaHora } from "../services/almacenamiento";
+import { ResumenCompra } from "../components/ResumenCompra";
+import { Contacto } from "../components/Contacto";
+import { PagoPrueba } from "../components/PagoPrueba";
 const nombres = {
-  ACTIVA: 'Activa',
-  CANCELADA: 'Cancelada',
-  VENCIDA: 'Vencida',
-  COMPRADA: 'Convertida en compra',
-  CONFIRMADO: 'Confirmado',
-  CANCELADO: 'Cancelado',
-  PAGADO: 'Pagado',
-  PENDIENTE: 'Pendiente de pago',
+  ACTIVA: "Activa",
+  CANCELADA: "Cancelada",
+  VENCIDA: "Vencida",
+  COMPRADA: "Convertida en compra",
+  CONFIRMADO: "Confirmado",
+  CANCELADO: "Cancelado",
+  PAGADO: "Pagado",
+  PENDIENTE: "Pendiente de pago",
 };
 const metodoPago = (metodo) =>
   ({
-    TARJETA: 'Tarjeta',
-    TRANSFERENCIA: 'Transferencia',
-    CUENTA_CORRIENTE: 'Cuenta corriente',
+    TARJETA: "Tarjeta",
+    TRANSFERENCIA: "Transferencia",
+    CUENTA_CORRIENTE: "Cuenta corriente",
   })[metodo];
 export const Cuentas = () => {
   const { usuario, cerrarSesion } = useAut();
   const {
     pedidos,
+    errorPedidos,
     reservas,
     abonos,
     saldo,
@@ -33,36 +35,42 @@ export const Cuentas = () => {
     abonar,
   } = useCompras();
   const [params, setParams] = useSearchParams();
-  const opciones = ['resumen', 'compras', 'reservas', 'movimientos'];
-  const seccion = opciones.includes(params.get('seccion'))
-    ? params.get('seccion')
-    : 'resumen';
+  const opciones = [
+    "resumen",
+    "compras",
+    "reservas",
+    "movimientos",
+    "mensajes",
+  ];
+  const seccion = opciones.includes(params.get("seccion"))
+    ? params.get("seccion")
+    : "resumen";
   const [confirmar, setConfirmar] = useState(null),
-    [mensaje, setMensaje] = useState(''),
-    [error, setError] = useState(''),
-    [monto, setMonto] = useState(''),
-    [resultado, setResultado] = useState('APROBADO'),
+    [mensaje, setMensaje] = useState(""),
+    [error, setError] = useState(""),
+    [monto, setMonto] = useState(""),
+    [resultado, setResultado] = useState("APROBADO"),
     [enviando, setEnviando] = useState(false);
   const abonoClave = useRef(null),
     procesando = useRef(false);
-  const activas = reservas.filter((r) => r.estado === 'ACTIVA').length;
+  const activas = reservas.filter((r) => r.estado === "ACTIVA").length;
   const cierre = new Date(
     new Date().getFullYear(),
     new Date().getMonth() + 1,
     0,
-  ).toLocaleDateString('es-CL');
+  ).toLocaleDateString("es-CL");
   const cambiar = (valor) => {
     setParams({ seccion: valor });
-    setMensaje('');
-    setError('');
+    setMensaje("");
+    setError("");
     setConfirmar(null);
   };
-  const cancelar = () => {
+  const cancelar = async () => {
     try {
-      if (confirmar.tipo === 'reserva') cancelarReserva(confirmar.id);
-      else cancelarPedido(confirmar.id);
+      if (confirmar.tipo === "reserva") cancelarReserva(confirmar.id);
+      else await cancelarPedido(confirmar.id);
       setMensaje(
-        'La operación fue cancelada y los materiales volvieron a estar disponibles.',
+        "La operación fue cancelada y los materiales volvieron a estar disponibles.",
       );
       setConfirmar(null);
     } catch (e) {
@@ -74,18 +82,17 @@ export const Cuentas = () => {
     if (procesando.current) return;
     procesando.current = true;
     setEnviando(true);
-    setError('');
-    setMensaje('');
+    setError("");
+    setMensaje("");
     try {
       await new Promise((resolve) => setTimeout(resolve, 500));
-      if (resultado === 'RECHAZADO')
-        throw new Error('Pago rechazado.');
+      if (resultado === "RECHAZADO") throw new Error("Pago rechazado.");
       if (abonoClave.current?.monto !== monto)
         abonoClave.current = { monto, id: crypto.randomUUID() };
-      abonar(Number(monto), abonoClave.current.id);
-      setMonto('');
+      await abonar(Number(monto), abonoClave.current.id);
+      setMonto("");
       abonoClave.current = null;
-      setMensaje('Pago aprobado. El abono ya aparece en tus movimientos.');
+      setMensaje("Pago aprobado. El abono ya aparece en tus movimientos.");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -96,7 +103,7 @@ export const Cuentas = () => {
   const movimientos = [
     ...pedidos
       .filter(
-        (p) => p.metodo === 'CUENTA_CORRIENTE' && p.estado !== 'CANCELADO',
+        (p) => p.metodo === "CUENTA_CORRIENTE" && p.estado !== "CANCELADO",
       )
       .map((p) => ({
         id: p.id,
@@ -106,7 +113,7 @@ export const Cuentas = () => {
       })),
     ...abonos.map((a) => ({
       ...a,
-      detalle: 'Abono',
+      detalle: "Abono",
       monto: -a.monto,
     })),
   ].sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
@@ -130,10 +137,11 @@ export const Cuentas = () => {
       </div>
       <div className="cuenta-menu" aria-label="Secciones de mi cuenta">
         {[
-          ['resumen', 'Resumen'],
-          ['compras', `Mis compras (${pedidos.length})`],
-          ['reservas', `Mis reservas (${reservas.length})`],
-          ['movimientos', 'Cuenta corriente'],
+          ["resumen", "Resumen"],
+          ["compras", `Mis compras (${pedidos.length})`],
+          ["reservas", `Mis reservas (${reservas.length})`],
+          ["movimientos", "Cuenta corriente"],
+          ["mensajes", "Mensajes"],
         ].map(([id, label]) => (
           <button
             type="button"
@@ -177,23 +185,29 @@ export const Cuentas = () => {
           </div>
         </div>
       )}
-      {seccion === 'resumen' && (
+      {seccion === "mensajes" && <Contacto />}
+      {errorPedidos && (
+        <p className="mensaje error" role="alert">
+          {errorPedidos}
+        </p>
+      )}
+      {seccion === "resumen" && (
         <>
           <div className="indicadores-cuenta">
             <div>
               <span>Compras registradas</span>
               <strong>{pedidos.length}</strong>
-              <button onClick={() => cambiar('compras')}>Ver compras</button>
+              <button onClick={() => cambiar("compras")}>Ver compras</button>
             </div>
             <div>
               <span>Reservas activas</span>
               <strong>{activas}</strong>
-              <button onClick={() => cambiar('reservas')}>Ver reservas</button>
+              <button onClick={() => cambiar("reservas")}>Ver reservas</button>
             </div>
             <div>
               <span>Saldo pendiente</span>
               <strong>{moneda(saldo)}</strong>
-              <button onClick={() => cambiar('movimientos')}>
+              <button onClick={() => cambiar("movimientos")}>
                 Ver cuenta corriente
               </button>
             </div>
@@ -224,7 +238,7 @@ export const Cuentas = () => {
           </div>
         </>
       )}
-      {seccion === 'compras' && (
+      {seccion === "compras" && (
         <div>
           <h3>Mis compras</h3>
           {!pedidos.length && (
@@ -243,19 +257,19 @@ export const Cuentas = () => {
                   <span>{fechaHora(p.fecha)}</span>
                 </div>
                 <span
-                  className={`estado ${p.estado === 'CANCELADO' ? 'neutro' : p.estadoPago === 'PAGADO' ? 'positivo' : 'pendiente'}`}
+                  className={`estado ${p.estado === "CANCELADO" ? "neutro" : p.estadoPago === "PAGADO" ? "positivo" : "pendiente"}`}
                 >
-                  {p.estado === 'CANCELADO'
-                    ? 'Cancelado'
+                  {p.estado === "CANCELADO"
+                    ? "Cancelado"
                     : nombres[p.estadoPago]}
                 </span>
               </header>
               <div className="registro-resumen">
                 <p>
-                  {p.productos.reduce((s, p) => s + p.cantidad, 0)} unidades ·{' '}
-                  {p.entrega === 'RETIRO'
-                    ? 'Retiro en tienda'
-                    : 'Despacho a domicilio'}
+                  {p.productos.reduce((s, p) => s + p.cantidad, 0)} unidades ·{" "}
+                  {p.entrega === "RETIRO"
+                    ? "Retiro en tienda"
+                    : "Despacho a domicilio"}
                 </p>
                 <strong>{moneda(p.total)}</strong>
               </div>
@@ -263,7 +277,7 @@ export const Cuentas = () => {
                 {metodoPago(p.metodo)}
                 {p.saldoPendiente > 0
                   ? ` · Saldo: ${moneda(p.saldoPendiente)}`
-                  : ''}
+                  : ""}
               </p>
               <details>
                 <summary>Ver detalle de la compra</summary>
@@ -273,22 +287,22 @@ export const Cuentas = () => {
                 </p>
               </details>
               <div className="acciones">
-                {p.estado !== 'CANCELADO' &&
-                  p.estadoPago === 'PENDIENTE' &&
-                  p.metodo === 'TRANSFERENCIA' && (
+                {p.estado !== "CANCELADO" &&
+                  p.estadoPago === "PENDIENTE" &&
+                  p.metodo === "TRANSFERENCIA" && (
                     <Link className="boton-reserva" to={`/pago?pedido=${p.id}`}>
                       Completar pago
                     </Link>
                   )}
-                {p.estado === 'CONFIRMADO' &&
-                  p.estadoPago === 'PENDIENTE' &&
-                  (p.metodo !== 'CUENTA_CORRIENTE' ||
+                {p.estado === "CONFIRMADO" &&
+                  p.estadoPago === "PENDIENTE" &&
+                  (p.metodo !== "CUENTA_CORRIENTE" ||
                     p.saldoPendiente === p.total) && (
                     <button
                       className="enlace-boton"
                       onClick={() =>
                         setConfirmar({
-                          tipo: 'pedido',
+                          tipo: "pedido",
                           id: p.id,
                           numero: p.numero,
                         })
@@ -303,7 +317,7 @@ export const Cuentas = () => {
           ))}
         </div>
       )}
-      {seccion === 'reservas' && (
+      {seccion === "reservas" && (
         <div>
           <h3>Mis reservas</h3>
           {!reservas.length && (
@@ -322,7 +336,7 @@ export const Cuentas = () => {
                   <span>{fechaHora(r.fecha)}</span>
                 </div>
                 <span
-                  className={`estado ${r.estado === 'ACTIVA' ? 'positivo' : 'neutro'}`}
+                  className={`estado ${r.estado === "ACTIVA" ? "positivo" : "neutro"}`}
                 >
                   {nombres[r.estado]}
                 </span>
@@ -331,19 +345,19 @@ export const Cuentas = () => {
                 <p>
                   {r.productos
                     .map((p) => `${p.cantidad} × ${p.nombre}`)
-                    .join(' · ')}
+                    .join(" · ")}
                 </p>
                 <strong>{moneda(r.total)}</strong>
               </div>
               <p>
-                {r.estado === 'ACTIVA'
+                {r.estado === "ACTIVA"
                   ? `Retira o paga antes del ${fechaHora(r.vence)}.`
-                  : r.estado === 'COMPRADA'
-                    ? 'Esta reserva ya se convirtió en una compra.'
-                    : 'Los materiales de esta reserva ya fueron liberados.'}
+                  : r.estado === "COMPRADA"
+                    ? "Esta reserva ya se convirtió en una compra."
+                    : "Los materiales de esta reserva ya fueron liberados."}
               </p>
               <div className="acciones">
-                {r.estado === 'ACTIVA' && (
+                {r.estado === "ACTIVA" && (
                   <>
                     <Link
                       className="boton-reserva"
@@ -355,7 +369,7 @@ export const Cuentas = () => {
                       className="enlace-boton"
                       onClick={() =>
                         setConfirmar({
-                          tipo: 'reserva',
+                          tipo: "reserva",
                           id: r.id,
                           numero: r.numero,
                         })
@@ -379,7 +393,7 @@ export const Cuentas = () => {
           ))}
         </div>
       )}
-      {seccion === 'movimientos' && (
+      {seccion === "movimientos" && (
         <>
           <div className="indicadores-cuenta">
             <div>
@@ -395,9 +409,7 @@ export const Cuentas = () => {
               <strong>{moneda(usuario.lineaCredito - saldo)}</strong>
             </div>
           </div>
-          <p>
-            Próximo cierre: {cierre}.
-          </p>
+          <p>Próximo cierre: {cierre}.</p>
           <div className="cuenta-resumen">
             <section className="panel-proceso">
               <h3>Movimientos</h3>
@@ -411,8 +423,8 @@ export const Cuentas = () => {
                         <strong>{m.detalle}</strong>
                         <span>{fechaHora(m.fecha)}</span>
                       </div>
-                      <strong className={m.monto < 0 ? 'texto-positivo' : ''}>
-                        {m.monto < 0 ? '−' : '+'}
+                      <strong className={m.monto < 0 ? "texto-positivo" : ""}>
+                        {m.monto < 0 ? "−" : "+"}
                         {moneda(Math.abs(m.monto))}
                       </strong>
                     </li>
@@ -444,7 +456,7 @@ export const Cuentas = () => {
                       nombre="resultado-abono"
                     />
                     <button className="boton-enviar" disabled={enviando}>
-                      {enviando ? 'Procesando…' : 'Pagar abono'}
+                      {enviando ? "Procesando…" : "Pagar abono"}
                     </button>
                   </fieldset>
                 </form>

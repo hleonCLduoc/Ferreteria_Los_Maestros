@@ -1,19 +1,25 @@
-import { useState } from 'react';
-import { consultarApi } from '../services/api';
+import { useState } from "react";
+import { useAut } from "../context/auth";
+import { consultarApi } from "../services/api";
 
 export function Contacto() {
-  const [datos, setDatos] = useState({ nombre: '', email: '', mensaje: '' });
+  const { usuario } = useAut();
+  const [datos, setDatos] = useState({
+    nombre: usuario?.razonSocial || "",
+    email: usuario?.email || "",
+    mensaje: "",
+  });
   const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [enviado, setEnviado] = useState(false);
   const enviar = async (e) => {
     e.preventDefault();
-    setError('');
+    setError("");
     setEnviado(false);
     setEnviando(true);
     try {
-      await consultarApi('/api/v1/mensajes', { metodo: 'POST', datos });
-      setDatos({ nombre: '', email: '', mensaje: '' });
+      await consultarApi("/api/v1/mensajes", { metodo: "POST", datos });
+      setDatos({ nombre: "", email: "", mensaje: "" });
       setEnviado(true);
     } catch (e) {
       setError(e.message);
@@ -71,7 +77,7 @@ export function Contacto() {
             />
           </div>
           <button className="boton-enviar">
-            {enviando ? 'Enviando…' : 'Enviar mensaje'}
+            {enviando ? "Enviando…" : "Enviar mensaje"}
           </button>
         </fieldset>
       </form>

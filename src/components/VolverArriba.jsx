@@ -1,10 +1,12 @@
-import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 
 export function VolverArriba() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    const destino = hash ? document.getElementById(hash.slice(1)) : null;
+    if (destino) destino.scrollIntoView?.();
+    else window.scrollTo(0, 0);
+  }, [pathname, hash]);
   return null;
 }

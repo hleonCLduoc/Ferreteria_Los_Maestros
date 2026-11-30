@@ -1,17 +1,18 @@
-import { AdminProductos } from './AdminProductos';
-import { AdminMensajes } from './AdminMensajes';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useAut } from '../context/auth';
-import { useCompras } from '../context/compras';
-import { moneda, fechaHora } from '../services/almacenamiento';
+import { AdminPedidos } from "./AdminPedidos";
+import { AdminProductos } from "./AdminProductos";
+import { AdminMensajes } from "./AdminMensajes";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useAut } from "../context/auth";
+import { useCompras } from "../context/compras";
+import { moneda, fechaHora } from "../services/almacenamiento";
 
 const vacio = {
-  nombre: '',
-  apellido: '',
-  email: '',
-  rut: '',
-  password: '',
+  nombre: "",
+  apellido: "",
+  email: "",
+  rut: "",
+  password: "",
   lineaCredito: 100000,
   activo: true,
 };
@@ -29,15 +30,15 @@ export const AdminHome = () => {
     cerrarSesion,
   } = useAut();
   const { consultarCliente } = useCompras();
-  const [vista, setVista] = useState('cuentas');
-  const [busqueda, setBusqueda] = useState('');
+  const [vista, setVista] = useState("cuentas");
+  const [busqueda, setBusqueda] = useState("");
   const [edicion, setEdicion] = useState(null);
   const [confirmar, setConfirmar] = useState(null);
   const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState('');
-  const [mensaje, setMensaje] = useState('');
+  const [error, setError] = useState("");
+  const [mensaje, setMensaje] = useState("");
 
-  if (usuario?.rol !== 'ADMIN')
+  if (usuario?.rol !== "ADMIN")
     return (
       <section className="extracto">
         <h2>Acceso restringido</h2>
@@ -60,22 +61,22 @@ export const AdminHome = () => {
       .includes(busqueda.toLowerCase()),
   );
   const elegir = (cliente = null) => {
-    setEdicion(cliente ? { ...cliente, password: '' } : { ...vacio });
+    setEdicion(cliente ? { ...cliente, password: "" } : { ...vacio });
     setConfirmar(null);
-    setError('');
-    setMensaje('');
+    setError("");
+    setMensaje("");
   };
   const cambiar = (e) =>
     setEdicion({ ...edicion, [e.target.name]: e.target.value });
   const guardar = async (e) => {
     e.preventDefault();
-    setError('');
-    setMensaje('');
+    setError("");
+    setMensaje("");
     setEnviando(true);
     try {
       if (edicion.id) await actualizarCuenta(edicion.id, edicion);
       else await crearCliente(edicion);
-      setMensaje(edicion.id ? 'Cuenta actualizada.' : 'Cliente creado.');
+      setMensaje(edicion.id ? "Cuenta actualizada." : "Cliente creado.");
       setEdicion(null);
     } catch (e) {
       setError(e.message);
@@ -84,14 +85,14 @@ export const AdminHome = () => {
     }
   };
   const eliminar = async () => {
-    setError('');
-    setMensaje('');
+    setError("");
+    setMensaje("");
     setEnviando(true);
     try {
       await eliminarCliente(confirmar.id);
       setConfirmar(null);
       setEdicion(null);
-      setMensaje('Cliente eliminado.');
+      setMensaje("Cliente eliminado.");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -117,9 +118,10 @@ export const AdminHome = () => {
       </div>
       <div className="acciones" aria-label="Secciones de administración">
         {[
-          ['cuentas', 'Clientes'],
-          ['productos', 'Productos'],
-          ['mensajes', 'Mensajes'],
+          ["cuentas", "Clientes"],
+          ["productos", "Productos"],
+          ["pedidos", "Pedidos"],
+          ["mensajes", "Mensajes"],
         ].map(([id, texto]) => (
           <button
             key={id}
@@ -131,7 +133,7 @@ export const AdminHome = () => {
           </button>
         ))}
       </div>
-      {vista === 'cuentas' ? (
+      {vista === "cuentas" ? (
         <>
           <div className="indicadores-cuenta">
             <div>
@@ -221,9 +223,9 @@ export const AdminHome = () => {
                       <td>{moneda(c.lineaCredito - c.saldo)}</td>
                       <td>
                         <span
-                          className={`estado ${c.activo ? 'positivo' : 'neutro'}`}
+                          className={`estado ${c.activo ? "positivo" : "neutro"}`}
                         >
-                          {c.activo ? 'Activa' : 'Desactivada'}
+                          {c.activo ? "Activa" : "Desactivada"}
                         </span>
                       </td>
                       <td>
@@ -242,8 +244,8 @@ export const AdminHome = () => {
                             disabled={enviando}
                             onClick={() => {
                               setConfirmar(c);
-                              setError('');
-                              setMensaje('');
+                              setError("");
+                              setMensaje("");
                             }}
                           >
                             Eliminar
@@ -290,19 +292,19 @@ export const AdminHome = () => {
               <form className="panel-proceso" onSubmit={guardar}>
                 <h3>
                   {edicion.id
-                    ? `Cuenta de ${seleccionado?.razonSocial || ''}`
-                    : 'Crear cliente'}
+                    ? `Cuenta de ${seleccionado?.razonSocial || ""}`
+                    : "Crear cliente"}
                 </h3>
                 <fieldset disabled={enviando}>
                   {[
-                    ['nombre', 'Nombre', 'text'],
-                    ['apellido', 'Apellido', 'text'],
-                    ['email', 'Correo electrónico', 'email'],
-                    ['rut', 'RUT', 'text'],
+                    ["nombre", "Nombre", "text"],
+                    ["apellido", "Apellido", "text"],
+                    ["email", "Correo electrónico", "email"],
+                    ["rut", "RUT", "text"],
                     [
-                      'password',
-                      edicion.id ? 'Nueva contraseña (opcional)' : 'Contraseña',
-                      'password',
+                      "password",
+                      edicion.id ? "Nueva contraseña (opcional)" : "Contraseña",
+                      "password",
                     ],
                   ].map(([campo, label, tipo]) => (
                     <div className="grupo-formulario" key={campo}>
@@ -311,21 +313,21 @@ export const AdminHome = () => {
                         id={`cliente-${campo}`}
                         name={campo}
                         type={tipo}
-                        value={edicion[campo] || ''}
+                        value={edicion[campo] || ""}
                         onChange={cambiar}
                         required={
-                          campo === 'password'
+                          campo === "password"
                             ? !edicion.id
-                            : campo === 'rut'
+                            : campo === "rut"
                               ? !edicion.id
                               : true
                         }
-                        minLength={campo === 'password' ? 8 : undefined}
+                        minLength={campo === "password" ? 8 : undefined}
                         maxLength={
-                          campo === 'password' ? 72 : campo === 'rut' ? 12 : 200
+                          campo === "password" ? 72 : campo === "rut" ? 12 : 200
                         }
                         autoComplete={
-                          campo === 'password' ? 'new-password' : undefined
+                          campo === "password" ? "new-password" : undefined
                         }
                       />
                     </div>
@@ -356,15 +358,15 @@ export const AdminHome = () => {
                       onChange={(e) =>
                         setEdicion({ ...edicion, activo: e.target.checked })
                       }
-                    />{' '}
+                    />{" "}
                     Cuenta activa
                   </label>
                   <button className="boton-enviar">
                     {enviando
-                      ? 'Guardando…'
+                      ? "Guardando…"
                       : edicion.id
-                        ? 'Guardar cambios'
-                        : 'Crear cliente'}
+                        ? "Guardar cambios"
+                        : "Crear cliente"}
                   </button>
                   <button
                     className="enlace-boton"
@@ -413,7 +415,9 @@ export const AdminHome = () => {
             </div>
           )}
         </>
-      ) : vista === 'productos' ? (
+      ) : vista === "pedidos" ? (
+        <AdminPedidos />
+      ) : vista === "productos" ? (
         <AdminProductos />
       ) : (
         <AdminMensajes />

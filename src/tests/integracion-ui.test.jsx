@@ -182,3 +182,75 @@ it("rechaza una imagen no admitida antes de enviarla", async () => {
     consultarApi.mock.calls.some(([ruta]) => ruta === "/api/v1/imagenes"),
   ).toBe(false);
 });
+
+it("el administrador consulta pedidos compartidos y filtra sus estados", async () => {
+  estado.pedidos = [
+    {
+      id: "pedido-prueba",
+      numero: "PED-PRUEBA",
+      clienteId: 2,
+      clienteNombre: "Juan Pérez",
+      clienteEmail: "cliente@losmaestros.cl",
+      fecha: "2026-11-30T12:00:00Z",
+      estado: "CONFIRMADO",
+      estadoPago: "PENDIENTE",
+      metodo: "TRANSFERENCIA",
+      entrega: "RETIRO",
+      direccion: "Retiro en tienda",
+      comuna: "La Serena",
+      telefono: "+56912345678",
+      total: 5000,
+      saldoPendiente: 0,
+      productos: [
+        {
+          id: "PR001",
+          nombre: "Martillo del pedido",
+          cantidad: 1,
+          precioNumero: 5000,
+        },
+      ],
+    },
+  ];
+  guardarSesionPrueba(estado.usuarios[0]);
+  window.history.replaceState({}, "", "/cuentas");
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Pedidos", exact: true }));
+  await screen.findByText("PED-PRUEBA");
+  expect(screen.getByText("1 × Martillo del pedido")).toBeTruthy();
+  expect(
+    consultarApi.mock.calls.find(([ruta]) => ruta === "/api/v1/pedidos")[1]
+      .token,
+  ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Filtrar por estado"), {
+    target: { value: "CANCELADO" },
+  });
+  expect(screen.queryByText("PED-PRUEBA")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Filtrar por estado"), {
+    target: { value: "PENDIENTE" },
+  });
+  expect(screen.getByText("PED-PRUEBA")).toBeTruthy();
+});
+
+it("un cliente envía un mensaje desde Mi cuenta y el administrador lo recibe", async () => {
+  guardarSesionPrueba(estado.usuarios[1]);
+  window.history.replaceState({}, "", "/cuentas");
+  const vista = render(<App />);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mensajes", exact: true }),
+  );
+  expect(
+    screen.getByLabelText("Correo electrónico", { exact: true }).value,
+  ).toBe("cliente@losmaestros.cl");
+  fireEvent.change(screen.getByLabelText("Mensaje", { exact: true }), {
+    target: { value: "Consulta sobre mi pedido" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+  await screen.findByText("Mensaje enviado.");
+  vista.unmount();
+  guardarSesionPrueba(estado.usuarios[0]);
+  render(<App />);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mensajes", exact: true }),
+  );
+  await screen.findByText("Consulta sobre mi pedido");
+});
