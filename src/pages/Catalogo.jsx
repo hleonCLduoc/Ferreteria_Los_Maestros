@@ -3,7 +3,7 @@ import { ProductCard } from '../components/ProductCard';
 import { useProductos } from '../context/productos';
 
 export const Catalogo = () => {
-  const { productos, listo, error, cargarProductos } = useProductos();
+  const { productos, listo, error, cargarProductos } = useProductos(); // se reciben los datos desde el conexto/productos / mas que nada es listar es un GET publico
   const categorias = [...new Set(productos.map((p) => p.categoria))];
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('');
   const [busqueda, setBusqueda] = useState('');

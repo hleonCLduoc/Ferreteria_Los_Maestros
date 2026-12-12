@@ -55,7 +55,7 @@ export function stockDisponible(
 ) {
   const inicial = catalogo.find((p) => p.id === id)?.stock ?? 0;
   const ocupados = [
-    ...datos.pedidos.filter((p) => p.estado !== 'CANCELADO'),
+    ...datos.pedidos.filter((p) => p.estado !== 'CANCELADO' && !p.stockAplicado),
     ...datos.reservas.filter(
       (r) => r.id !== excluirReserva && estadoReserva(r, ahora) === 'ACTIVA',
     ),

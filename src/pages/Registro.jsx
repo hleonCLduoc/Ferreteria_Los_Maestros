@@ -8,7 +8,7 @@ export const Registro = ({ integrado = false, onRegistrado }) => {
     [confirmacion, setConfirmacion] = useState(''),
     [error, setError] = useState(''),
     [enviando, setEnviando] = useState(false);
-  const { registrarUsuario } = useAut();
+  const { registrarUsuario } = useAut(); // viene desde accesocuenta.jsx, usamos auth para la seguridad, 
   const navigate = useNavigate();
   const location = useLocation();
   const enviar = async (e) => {
@@ -24,7 +24,7 @@ export const Registro = ({ integrado = false, onRegistrado }) => {
     }
     setEnviando(true);
     try {
-      const cliente = await registrarUsuario(datos);
+      const cliente = await registrarUsuario(datos); // sigue para iniciar el registro luego se va a contextoautenticacion.jsx 
       if (onRegistrado) {
         onRegistrado(cliente);
         setDatos(vacio);
@@ -64,8 +64,8 @@ export const Registro = ({ integrado = false, onRegistrado }) => {
             password: 'Contraseña',
           }).map(([campo, label]) => (
             <div className="grupo-formulario" key={campo}>
-              <label htmlFor={`registro-${campo}`}>{label}</label>
-              <input
+              <label className="form-label" htmlFor={`registro-${campo}`}>{label}</label>
+              <input className="form-control"
                 id={`registro-${campo}`}
                 type={
                   campo === 'password'
@@ -96,8 +96,8 @@ export const Registro = ({ integrado = false, onRegistrado }) => {
             </div>
           ))}
           <div className="grupo-formulario">
-            <label htmlFor="confirmacion-clave">Confirmar contraseña</label>
-            <input
+            <label className="form-label" htmlFor="confirmacion-clave">Confirmar contraseña</label>
+            <input className="form-control"
               id="confirmacion-clave"
               type="password"
               autoComplete="new-password"

@@ -6,7 +6,7 @@ export const Login = ({
   correoInicial = '',
   mensajeExito = '',
 }) => {
-  const { usuario, iniciarSesion } = useAut();
+  const { usuario, iniciarSesion } = useAut(); //Viene desde AccesoCuenta.jsx y aqui se comienza iniciar sesion usamos auth, por que esta protegido 
   const location = useLocation();
   const navigate = useNavigate();
   const [email, setEmail] = useState(correoInicial),
@@ -26,7 +26,7 @@ export const Login = ({
     setError('');
     setEnviando(true);
     try {
-      await iniciarSesion(correo, clave, recordar);
+      await iniciarSesion(correo, clave, recordar); // funcion del contexto y se va a contextoAutenticacion.jsx
       navigate(destino, { replace: true });
     } catch (e) {
       setError(e.message);
@@ -64,8 +64,8 @@ export const Login = ({
         <form onSubmit={enviar}>
           <fieldset disabled={enviando}>
             <div className="grupo-formulario">
-              <label htmlFor="email">Correo electrónico:</label>
-              <input
+              <label className="form-label" htmlFor="email">Correo electrónico:</label>
+              <input className="form-control"
                 id="email"
                 type="email"
                 autoComplete="username"
@@ -76,8 +76,8 @@ export const Login = ({
               />
             </div>
             <div className="grupo-formulario">
-              <label htmlFor="password">Contraseña:</label>
-              <input
+              <label className="form-label" htmlFor="password">Contraseña:</label>
+              <input className="form-control"
                 id="password"
                 type="password"
                 autoComplete="current-password"
@@ -86,7 +86,7 @@ export const Login = ({
               />
             </div>
             <label className="opcion-check">
-              <input
+              <input className="form-check-input"
                 type="checkbox"
                 checked={recordar}
                 onChange={(e) => setRecordar(e.target.checked)}

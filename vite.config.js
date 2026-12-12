@@ -6,5 +6,11 @@ export default defineConfig({
   plugins: [react()],
   build: { emptyOutDir: platform() !== 'win32' },
   cacheDir: join(tmpdir(), 'los-maestros-vite'),
-  test: { environment: 'jsdom' },
+  test: {
+    environment: 'jsdom',
+    coverage: {
+      include: ['src/**/*.{js,jsx}'],
+      exclude: ['src/tests/**'],
+    },
+  },
 });

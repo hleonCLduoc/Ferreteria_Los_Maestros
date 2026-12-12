@@ -127,8 +127,8 @@ export function AdminProductos() {
       )}
       {!listo && !errorCarga && <p role="status">Cargando productos…</p>}
       <div className="grupo-formulario">
-        <label htmlFor="buscar-productos-admin">Buscar producto</label>
-        <input
+        <label className="form-label" htmlFor="buscar-productos-admin">Buscar producto</label>
+        <input className="form-control"
           id="buscar-productos-admin"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
@@ -216,7 +216,7 @@ export function AdminProductos() {
           onSubmit={(e) => {
             e.preventDefault();
             ejecutar(
-              () => guardarProducto(form, editando),
+              () => guardarProducto(form, editando), // SE USA ContextoProductos.JSX
               editando ? "Producto actualizado." : "Producto creado.",
             );
           }}
@@ -235,8 +235,8 @@ export function AdminProductos() {
               ["imagen", "Ruta o URL de imagen", "text"],
             ].map(([campo, label, tipo]) => (
               <div className="grupo-formulario" key={campo}>
-                <label htmlFor={`producto-${campo}`}>{label}</label>
-                <input
+                <label className="form-label" htmlFor={`producto-${campo}`}>{label}</label>
+                <input className="form-control"
                   id={`producto-${campo}`}
                   type={tipo}
                   value={form[campo] || (tipo === "number" ? 0 : "")}
@@ -261,8 +261,8 @@ export function AdminProductos() {
               </div>
             ))}
             <div className="grupo-formulario">
-              <label htmlFor="producto-archivo">Seleccionar imagen</label>
-              <input
+              <label className="form-label" htmlFor="producto-archivo">Seleccionar imagen</label>
+              <input className="form-control"
                 id="producto-archivo"
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -282,7 +282,7 @@ export function AdminProductos() {
               )}
             </div>
             <label className="opcion-check">
-              <input
+              <input className="form-check-input"
                 type="checkbox"
                 checked={form.disponible}
                 onChange={(e) =>

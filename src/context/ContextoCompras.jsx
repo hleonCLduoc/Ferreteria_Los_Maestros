@@ -7,7 +7,7 @@ import { consultarApi } from "../services/api";
 import * as operaciones from "../services/compras";
 export const ProveedorCompras = ({ children }) => {
   const { usuario } = useAut();
-  const { productos } = useContext(ContextoProductos);
+  const { productos, cargarProductos } = useContext(ContextoProductos);
   const [datos, setDatos] = useState(() =>
     operaciones.validarDatos(
       leerJSON(operaciones.CLAVE_COMPRAS, operaciones.vacio()),
@@ -27,16 +27,18 @@ export const ProveedorCompras = ({ children }) => {
   };
   const adaptarPedido = (pedido) => ({
     ...pedido,
+    stockAplicado: pedido.stockAplicado === true,
     clienteId: String(pedido.clienteId),
   });
   useEffect(() => {
-    if (!usuario?.token || usuario.rol === "ADMIN") return;
+    if (!usuario?.token || usuario.rol !== "USER") return;
     let vigente = true;
     consultarApi("/api/v1/pedidos/mios", { token: usuario.token })
       .then((lista) => {
         if (!vigente) return;
         const remotos = lista.map((p) => ({
           ...p,
+          stockAplicado: p.stockAplicado === true,
           clienteId: String(p.clienteId),
         }));
         const ids = new Set(remotos.map((p) => p.id));
@@ -72,7 +74,7 @@ export const ProveedorCompras = ({ children }) => {
       await consultarApi("/api/v1/pedidos", {
         metodo: "POST",
         token: usuario.token,
-        datos: { ...resultado.registro, id },
+        datos: { ...resultado.registro, id, latitud: entrada.latitud, longitud: entrada.longitud },
       }),
     );
     guardar({
@@ -84,6 +86,7 @@ export const ProveedorCompras = ({ children }) => {
         r.pedidoId === idOriginal ? { ...r, pedidoId: creado.id } : r,
       ),
     });
+    await cargarProductos?.().catch(() => {});
     return creado;
   };
   const crearReserva = (entrada) => {
@@ -112,6 +115,7 @@ export const ProveedorCompras = ({ children }) => {
         p.id === id ? { ...p, ...cancelado } : p,
       ),
     });
+    await cargarProductos?.().catch(() => {});
   };
   const pagarPedido = async (id) => {
     const siguiente = operaciones.pagarPedido(actual.current, usuario, id);

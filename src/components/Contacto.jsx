@@ -43,8 +43,8 @@ export function Contacto() {
       <form onSubmit={enviar}>
         <fieldset disabled={enviando}>
           <div className="grupo-formulario">
-            <label htmlFor="contacto-nombre">Nombre</label>
-            <input
+            <label className="form-label" htmlFor="contacto-nombre">Nombre</label>
+            <input className="form-control"
               id="contacto-nombre"
               required
               maxLength={200}
@@ -54,8 +54,8 @@ export function Contacto() {
             />
           </div>
           <div className="grupo-formulario">
-            <label htmlFor="contacto-email">Correo electrónico</label>
-            <input
+            <label className="form-label" htmlFor="contacto-email">Correo electrónico</label>
+            <input className="form-control"
               id="contacto-email"
               type="email"
               required
@@ -66,8 +66,8 @@ export function Contacto() {
             />
           </div>
           <div className="grupo-formulario">
-            <label htmlFor="contacto-mensaje">Mensaje</label>
-            <textarea
+            <label className="form-label" htmlFor="contacto-mensaje">Mensaje</label>
+            <textarea className="form-control"
               id="contacto-mensaje"
               required
               maxLength={2000}

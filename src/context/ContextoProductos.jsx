@@ -23,7 +23,7 @@ export const ProveedorProductos = ({ children }) => {
   
   const cargarProductos = useCallback(async () => {
     try {
-      const datos = await consultarApi("/api/v1/productos");
+      const datos = await consultarApi("/api/v1/productos"); 
       setProductos(datos.map(adaptar));
       setListo(true);
       setError("");
@@ -32,7 +32,7 @@ export const ProveedorProductos = ({ children }) => {
       throw e;
     }
   }, []);
-  useEffect(() => {
+  useEffect(() => { // no lleva auth ya que los productos son publicos, aqui comienza la consulta mediante GET luego se va a catalogo.jsx
     let vigente = true;
     consultarApi("/api/v1/productos")
       .then((datos) => {
@@ -50,7 +50,7 @@ export const ProveedorProductos = ({ children }) => {
   }, []);
 
 
-  const guardarProducto = async (datos, editando = false) => {
+  const guardarProducto = async (datos, editando = false) => { // AQUI SE ADMINISTRAN LOS PRODUCTOS, SE VERIFICA CON TOKEN YA QUE SOLO EL ADMIN PUEDE, CREAR, EDITAR, ELIMINAR
     if (usuario?.rol !== "ADMIN")
       throw new Error("Acceso reservado al administrador.");
     const producto = {

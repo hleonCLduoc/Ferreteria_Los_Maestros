@@ -16,6 +16,7 @@ import { Reservar } from './pages/Reservar';
 import { Blog } from './pages/Blog';
 import { AccesoCuenta } from './pages/AccesoCuenta';
 import { MiCuenta } from './pages/MiCuenta';
+import { VendedorHome } from './pages/VendedorHome';
 import { AdminHome } from './pages/AdminHome';
 import { Carrito } from './pages/Carrito';
 import { Nosotros } from './pages/Nosotros';
@@ -50,6 +51,9 @@ export default function App() {
                     <Route element={<RutaProtegida roles={['ADMIN']} />}>
                       <Route path="/admin" element={<AdminHome />} />
                     </Route>
+                  </Route>
+                  <Route element={<RutaProtegida roles={['ADMIN', 'VENDEDOR']} />}>
+                    <Route path="/vendedor" element={<VendedorHome />} />
                   </Route>
                   <Route path="*" element={<NotFound />} />
                 </Routes>

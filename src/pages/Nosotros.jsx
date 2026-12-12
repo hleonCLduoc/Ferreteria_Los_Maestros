@@ -1,3 +1,4 @@
+import { MapaDespacho } from '../components/MapaDespacho';
 import { Contacto } from '../components/Contacto';
 export const Nosotros = () => {
   return (
@@ -26,6 +27,7 @@ export const Nosotros = () => {
           />
         </div>
       </div>
+      <MapaDespacho />
       <Contacto />
     </section>
   );

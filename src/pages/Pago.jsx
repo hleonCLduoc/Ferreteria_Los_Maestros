@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { MapaDespacho } from '../components/MapaDespacho';
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAut } from "../context/auth";
 import { useCarrito } from "../context/carrito";
@@ -32,6 +33,8 @@ export function Pago() {
     [resultado, setResultado] = useState("APROBADO"),
     [error, setError] = useState(""),
     [enviando, setEnviando] = useState(false);
+  const [cobertura, setCobertura] = useState(null);
+  const recibirCobertura = useCallback((datos) => setCobertura(datos), []);
   const clave = useRef(crypto.randomUUID());
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -49,6 +52,10 @@ export function Pago() {
       (!form.direccion.trim() || !form.comuna.trim())
     ) {
       setError("Completa la dirección y comuna de despacho.");
+      return;
+    }
+    if (form.entrega === 'DESPACHO' && !cobertura?.dentro) {
+      setError('Comprueba que tu ubicación esté dentro de la cobertura de despacho.');
       return;
     }
     setError("");
@@ -71,6 +78,8 @@ export function Pago() {
         const pedido = await crearPedido({
           productos,
           ...form,
+          latitud: cobertura?.latitud,
+          longitud: cobertura?.longitud,
           metodo,
           clave: clave.current,
           reservaId,
@@ -142,7 +151,7 @@ export function Pago() {
                     form.entrega === "RETIRO" ? "opcion seleccionada" : "opcion"
                   }
                 >
-                  <input
+                  <input className="form-check-input"
                     type="radio"
                     name="entrega"
                     checked={form.entrega === "RETIRO"}
@@ -158,7 +167,7 @@ export function Pago() {
                       : "opcion"
                   }
                 >
-                  <input
+                  <input className="form-check-input"
                     type="radio"
                     name="entrega"
                     checked={form.entrega === "DESPACHO"}
@@ -169,8 +178,8 @@ export function Pago() {
                 </label>
               </div>
               <div className="grupo-formulario">
-                <label htmlFor="compra-telefono">Teléfono de contacto</label>
-                <input
+                <label className="form-label" htmlFor="compra-telefono">Teléfono de contacto</label>
+                <input className="form-control"
                   id="compra-telefono"
                   type="tel"
                   required
@@ -187,10 +196,10 @@ export function Pago() {
               {form.entrega === "DESPACHO" && (
                 <>
                   <div className="grupo-formulario">
-                    <label htmlFor="compra-direccion">
+                    <label className="form-label" htmlFor="compra-direccion">
                       Dirección de despacho
                     </label>
-                    <input
+                    <input className="form-control"
                       id="compra-direccion"
                       required
                       maxLength={200}
@@ -202,8 +211,8 @@ export function Pago() {
                     />
                   </div>
                   <div className="grupo-formulario">
-                    <label htmlFor="compra-comuna">Comuna</label>
-                    <input
+                    <label className="form-label" htmlFor="compra-comuna">Comuna</label>
+                    <input className="form-control"
                       id="compra-comuna"
                       required
                       maxLength={100}
@@ -215,6 +224,7 @@ export function Pago() {
                   </div>
                 </>
               )}
+              {form.entrega === "DESPACHO" && <MapaDespacho seleccionar onCobertura={recibirCobertura} />}
               {error && (
                 <p className="mensaje error" role="alert">
                   {error}
@@ -261,7 +271,7 @@ export function Pago() {
                         }
                         key={id}
                       >
-                        <input
+                        <input className="form-check-input"
                           type="radio"
                           name="metodo"
                           checked={metodo === id}

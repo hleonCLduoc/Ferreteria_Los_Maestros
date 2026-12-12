@@ -27,6 +27,11 @@ const entrada = (metodo = 'TARJETA') => ({
 });
 
 describe('Compra simulada', () => {
+  it('no vuelve a descontar un pedido cuyo stock ya aplicó el servidor', () => {
+    const { datos } = crearPedido(vacio(), clienteDemo, entrada());
+    datos.pedidos[0].stockAplicado = true;
+    expect(stockDisponible(datos, 'MC001')).toBe(80);
+  });
   it('calcula el precio desde el catálogo y guarda una compra pagada', () => {
     const { datos, registro } = crearPedido(vacio(), clienteDemo, entrada());
     expect(registro.total).toBe(11980);

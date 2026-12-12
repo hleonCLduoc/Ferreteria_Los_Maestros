@@ -22,17 +22,18 @@ function sesionInicial() {
   const sesion =
     leerJSON(CLAVE_SESION, null, sessionStorage) ||
     leerJSON(CLAVE_SESION, null);
-  if (!sesion?.token || vencimiento(sesion.token) <= Date.now()) return null;
+  if (!sesion?.token || (vencimiento(sesion.token) <= Date.now() && !sesion.refreshToken)) return null;
   return sesion;
 }
 
-function perfil(datos, token = null) {
+function perfil(datos, token = null, refreshToken = datos.refreshToken || null) {
   return {
     ...datos,
     id: String(datos.id),
     razonSocial: `${datos.nombre || ''} ${datos.apellido || ''}`.trim(),
     rut: datos.rut || '',
     token,
+    refreshToken,
   };
 }
 
@@ -47,17 +48,23 @@ function datosCliente(datos) {
     ...(datos.password ? { password: datos.password } : {}),
     lineaCredito: Number(datos.lineaCredito),
     activo: datos.activo,
+    rol: datos.rol || "USER",
   };
 }
 
 export const ProveedorAut = ({ children }) => {
   const [usuario, setUsuario] = useState(sesionInicial);
   const actual = useRef(usuario);
+  const renovando = useRef(null);
   const [clientes, setClientes] = useState([]);
   const [cargandoClientes, setCargandoClientes] = useState(false);
   const [errorClientes, setErrorClientes] = useState('');
 
   const cerrarSesion = useCallback(() => {
+    const refreshToken = actual.current?.refreshToken;
+    if (refreshToken) consultarApi('/api/v1/auth/cerrar-sesion', {
+      metodo: 'POST', datos: { refreshToken },
+    }).catch(() => {});
     localStorage.removeItem(CLAVE_SESION);
     sessionStorage.removeItem(CLAVE_SESION);
     actual.current = null;
@@ -104,7 +111,7 @@ export const ProveedorAut = ({ children }) => {
       const lista = await llamar('/api/v1/usuarios');
       if (actual.current?.token !== tokenSolicitud) return [];
       const siguientes = lista
-        .filter((c) => c.rol === 'USER')
+        .filter((c) => c.rol !== 'ADMIN')
         .map((c) => perfil(c));
       setClientes(siguientes);
       return siguientes;
@@ -125,30 +132,48 @@ export const ProveedorAut = ({ children }) => {
       if (refrescando || !vigente) return;
       refrescando = true;
       try {
+        if (usuario.refreshToken && vencimiento(usuario.token) - Date.now() < 60000) {
+          if (!renovando.current || renovando.current.token !== usuario.refreshToken) {
+            const promesa = consultarApi('/api/v1/auth/renovar', {
+              metodo: 'POST', datos: { refreshToken: usuario.refreshToken },
+            });
+            renovando.current = { token: usuario.refreshToken, promesa };
+          }
+          const respuesta = await renovando.current.promesa;
+          if (vigente && actual.current?.token === usuario.token)
+            guardarSesion(perfil(respuesta.datos, respuesta.datos.token));
+          return;
+        }
         const datos = await llamar('/api/v1/usuarios/mi-cuenta');
         if (vigente) {
-          guardarSesion(perfil(datos, usuario.token));
+          guardarSesion(perfil(datos, usuario.token, usuario.refreshToken));
           if (datos.rol === 'ADMIN') await cargarClientes();
         }
       } catch (error) {
-        if (vigente && error.status !== 401) setErrorClientes(error.message);
+        if (vigente && actual.current?.token === usuario.token) {
+          if (error.status === 401 || vencimiento(usuario.token) <= Date.now()) cerrarSesion();
+          else setErrorClientes(error.message);
+        }
+        if (renovando.current?.token === usuario.refreshToken) renovando.current = null;
       } finally {
         refrescando = false;
       }
     };
     refrescar();
     const restante = vencimiento(usuario.token) - Date.now();
-    const reloj = setTimeout(
-      cerrarSesion,
-      Math.max(0, Math.min(restante, 2147483647)),
-    );
+    const reloj = setTimeout(usuario.refreshToken ? refrescar : cerrarSesion,
+      Math.max(1000, Math.min(restante - (usuario.refreshToken ? 59000 : 0), 2147483647)));
+    const reintento = usuario.refreshToken ? setInterval(() => {
+      if (vencimiento(usuario.token) - Date.now() < 60000) refrescar();
+    }, 30000) : null;
     window.addEventListener('focus', refrescar);
     return () => {
       vigente = false;
       clearTimeout(reloj);
+      if (reintento) clearInterval(reintento);
       window.removeEventListener('focus', refrescar);
     };
-  }, [usuario?.token, llamar, guardarSesion, cerrarSesion, cargarClientes]);
+  }, [usuario?.token, usuario?.refreshToken, llamar, guardarSesion, cerrarSesion, cargarClientes]);
 
   useEffect(() => {
     const sincronizar = (evento) => {
@@ -164,7 +189,7 @@ export const ProveedorAut = ({ children }) => {
     window.addEventListener('storage', sincronizar);
     return () => window.removeEventListener('storage', sincronizar);
   }, []);
-
+//Metodo post enviar datos para el login en iniciar sesion al backend, pasan por api.js y arman el envio  /con POST 
   const iniciarSesion = async (email, password, recordar = true) => {
     const respuesta = await consultarApi('/api/v1/auth/iniciar-sesion', {
       metodo: 'POST',
@@ -177,7 +202,7 @@ export const ProveedorAut = ({ children }) => {
     return sesion;
   };
 
-  const registrarUsuario = async (nuevo) => {
+  const registrarUsuario = async (nuevo) => { // se arma mediante POST el envio de los datos con la estructura requerida 
     if (!rutValido(nuevo.rut || ''))
       throw new Error('Revisa el RUT y su dígito verificador.');
     const partes = nuevo.razonSocial.trim().split(/\s+/);

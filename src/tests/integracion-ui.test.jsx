@@ -87,6 +87,7 @@ it("envía contacto público y ADMIN consulta el mismo mensaje", async () => {
 });
 
 it("ADMIN completa el CRUD de productos desde su panel", async () => {
+  estado.productos = estado.productos.slice(0, 2);
   guardarSesionPrueba(estado.usuarios[0]);
   window.history.replaceState({}, "", "/cuentas");
   render(<App />);

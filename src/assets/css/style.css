@@ -733,3 +733,25 @@ fieldset { border: 0; min-width: 0; }
 @media (max-width: 767px) {
  .aviso-carrito { bottom: 16px; right: 16px; }
 }
+
+.blog-video { max-width: 960px; margin: 36px auto; text-align: left; }
+.blog-video .ratio { margin: 20px 0 16px; overflow: hidden; border-radius: 14px; background: #162c3c; }
+.blog-video iframe { border: 0; }
+.panel-acceso, .panel-proceso { border-radius: 14px; box-shadow: 0 8px 28px #2037490b; }
+.grupo-formulario { margin-bottom: 20px; }
+.grupo-formulario .form-control, .grupo-formulario .form-select {
+  min-height: 48px; padding: 12px 14px; border: 1px solid #bdcbd6; border-radius: 8px;
+  background-color: #fff; color: #203749; box-shadow: none; width: 100%;
+}
+.grupo-formulario .form-control:focus, .grupo-formulario .form-select:focus {
+  border-color: #0f64e4; box-shadow: 0 0 0 3px #0f64e41a;
+}
+.grupo-formulario .form-label { display: block; font-weight: 600; margin-bottom: 8px; color: #263c4c; }
+.opcion-check .form-check-input { width: 1.1em; height: 1.1em; margin-right: 8px; }
+.panel-acceso fieldset, .panel-proceso fieldset { min-width: 0; }
+@media(max-width: 767px) { .blog-video { margin: 24px 16px; } .blog-video h2 { font-size: 25px; } }
+
+.mapa-despacho { margin: 28px auto; max-width: 1000px; text-align: left; }
+.mapa-contenedor { height: 340px; width: 100%; border: 1px solid #c9d5df; border-radius: 12px; z-index: 0; }
+.mapa-despacho .boton-secundario { margin-top: 16px; }
+@media(max-width: 767px) { .mapa-contenedor { height: 280px; } .nosotros > .mapa-despacho { margin: 24px 16px; } }

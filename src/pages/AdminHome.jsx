@@ -15,6 +15,7 @@ const vacio = {
   password: "",
   lineaCredito: 100000,
   activo: true,
+  rol: "USER",
 };
 
 export const AdminHome = () => {
@@ -185,10 +186,10 @@ export const AdminHome = () => {
               </button>
             </div>
             <div className="grupo-formulario">
-              <label htmlFor="buscar-cuentas">
+              <label className="form-label" htmlFor="buscar-cuentas">
                 Buscar cliente por nombre, correo o RUT
               </label>
-              <input
+              <input className="form-control"
                 id="buscar-cuentas"
                 type="search"
                 value={busqueda}
@@ -202,7 +203,8 @@ export const AdminHome = () => {
                 <caption>Clientes</caption>
                 <thead>
                   <tr>
-                    <th>Cliente</th>
+                    <th>Cuenta</th>
+                    <th>Rol</th>
                     <th>Cupo aprobado</th>
                     <th>Saldo utilizado</th>
                     <th>Disponible</th>
@@ -218,6 +220,7 @@ export const AdminHome = () => {
                         <small>{c.email}</small>
                         <small>{c.rut}</small>
                       </td>
+                      <td>{c.rol === "VENDEDOR" ? "Vendedor" : "Cliente"}</td>
                       <td>{moneda(c.lineaCredito)}</td>
                       <td>{moneda(c.saldo)}</td>
                       <td>{moneda(c.lineaCredito - c.saldo)}</td>
@@ -296,6 +299,14 @@ export const AdminHome = () => {
                     : "Crear cliente"}
                 </h3>
                 <fieldset disabled={enviando}>
+                  <div className="grupo-formulario">
+                    <label className="form-label" htmlFor="cuenta-rol">Rol de la cuenta</label>
+                    <select className="form-select" id="cuenta-rol" name="rol" value={edicion.rol || 'USER'} onChange={cambiar}>
+                      <option value="USER">Cliente</option>
+                      <option value="VENDEDOR">Vendedor</option>
+                      <option value="ADMIN">Administrador</option>
+                    </select>
+                  </div>
                   {[
                     ["nombre", "Nombre", "text"],
                     ["apellido", "Apellido", "text"],
@@ -308,8 +319,8 @@ export const AdminHome = () => {
                     ],
                   ].map(([campo, label, tipo]) => (
                     <div className="grupo-formulario" key={campo}>
-                      <label htmlFor={`cliente-${campo}`}>{label}</label>
-                      <input
+                      <label className="form-label" htmlFor={`cliente-${campo}`}>{label}</label>
+                      <input className="form-control"
                         id={`cliente-${campo}`}
                         name={campo}
                         type={tipo}
@@ -333,8 +344,8 @@ export const AdminHome = () => {
                     </div>
                   ))}
                   <div className="grupo-formulario">
-                    <label htmlFor="cupo-cliente">Cupo de crédito (CLP)</label>
-                    <input
+                    <label className="form-label" htmlFor="cupo-cliente">Cupo de crédito (CLP)</label>
+                    <input className="form-control"
                       id="cupo-cliente"
                       name="lineaCredito"
                       type="number"
@@ -352,7 +363,7 @@ export const AdminHome = () => {
                     )}
                   </div>
                   <label className="opcion-check">
-                    <input
+                    <input className="form-check-input"
                       type="checkbox"
                       checked={edicion.activo}
                       onChange={(e) =>
