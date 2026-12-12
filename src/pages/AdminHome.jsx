@@ -117,7 +117,7 @@ export const AdminHome = () => {
           </button>
         </div>
       </div>
-      <div className="acciones" aria-label="Secciones de administración">
+      <div className="cuenta-menu" aria-label="Secciones de administración">
         {[
           ["cuentas", "Clientes"],
           ["productos", "Productos"],
